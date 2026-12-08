@@ -1,0 +1,78 @@
+<?xml version="1.0" encoding="utf-8"?>
+<manifest xmlns:android="http://schemas.android.com/apk/res/android">
+
+    <!-- Solo habla con el servidor del panel (hoy: localhost por el túnel de adb). -->
+    <uses-permission android:name="android.permission.INTERNET" />
+    <!-- navigator.vibrate de la página. -->
+    <uses-permission android:name="android.permission.VIBRATE" />
+    <!-- Pestaña Cámara del panel (webcam para la PC); se pide al usarla. -->
+    <uses-permission android:name="android.permission.CAMERA" />
+    <!-- Abrir el panel al encender el equipo. -->
+    <uses-permission android:name="android.permission.RECEIVE_BOOT_COMPLETED" />
+    <!-- Android 10 a 14: con «Mostrar sobre otras apps» concedido, el sistema deja abrir la app
+         sola al encender (ver ArranqueReceiver). La app no dibuja nada encima de otras. -->
+    <uses-permission android:name="android.permission.SYSTEM_ALERT_WINDOW" />
+
+    <uses-feature android:name="android.hardware.camera" android:required="false" />
+    <uses-feature android:name="android.hardware.camera.any" android:required="false" />
+    <uses-feature android:name="android.hardware.touchscreen" android:required="false" />
+
+    <!-- Para abrir Chrome en equipos con un WebView demasiado viejo (Android 11+ pide declararlo). -->
+    <queries>
+        <package android:name="com.android.chrome" />
+        <intent>
+            <action android:name="android.intent.action.VIEW" />
+            <data android:scheme="http" />
+        </intent>
+    </queries>
+
+    <application
+        android:allowBackup="false"
+        android:enableOnBackInvokedCallback="false"
+        android:hardwareAccelerated="true"
+        android:icon="@mipmap/ic_launcher"
+        android:label="@string/app_nombre"
+        android:networkSecurityConfig="@xml/network_security_config"
+        android:supportsRtl="true"
+        android:theme="@style/TemaPanel">
+
+        <activity
+            android:name=".MainActivity"
+            android:configChanges="orientation|screenSize|screenLayout|smallestScreenSize|keyboard|keyboardHidden|navigation|uiMode|density|fontScale"
+            android:exported="true"
+            android:launchMode="singleTask"
+            android:resizeableActivity="true"
+            android:screenOrientation="unspecified"
+            android:windowSoftInputMode="adjustResize">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity>
+
+        <!-- Por aquí abre la app el servidor de la PC (adb shell am start -n …/.AbrirDesdePc
+             -d http://localhost:<puerto>/?equipo=<serie>). Solo por esta entrada se acepta una
+             dirección, y pide un permiso que tiene el shell de adb pero no las demás apps del
+             equipo: ninguna otra app puede hacer que el panel cargue otra página. -->
+        <activity-alias
+            android:name=".AbrirDesdePc"
+            android:exported="true"
+            android:permission="android.permission.DUMP"
+            android:targetActivity=".MainActivity" />
+
+        <!-- BOOT_COMPLETED sigue llegando a receptores del manifiesto en todas las versiones.
+             ACTION_POWER_CONNECTED solo llega aquí en Android 7.1 o anterior: desde Android 8 los
+             avisos implícitos ya no se entregan a receptores del manifiesto (ahí abre el servidor
+             por adb al conectar el cable). -->
+        <receiver
+            android:name=".ArranqueReceiver"
+            android:enabled="true"
+            android:exported="true">
+            <intent-filter>
+                <action android:name="android.intent.action.BOOT_COMPLETED" />
+                <action android:name="android.intent.action.QUICKBOOT_POWERON" />
+                <action android:name="android.intent.action.ACTION_POWER_CONNECTED" />
+            </intent-filter>
+        </receiver>
+    </application>
+</manifest>

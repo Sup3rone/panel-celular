@@ -1558,6 +1558,11 @@ addEventListener('resize', () => {
 });
 
 // ---------- Pantalla completa y pantalla siempre encendida ----------
+// Dentro de la app Android (android/; su user-agent termina en "PanelApp/<versión>") no hay
+// navigator.wakeLock ni hace falta pedir pantalla completa: la app ya es inmersiva y mantiene
+// la pantalla encendida. Solo se le avisa cuándo soltarla (reposo) y cuándo volver a tomarla.
+const APP = window.PanelApp || null;
+const pantallaApp = (si) => { try { APP?.pantallaEncendida(si); } catch { /* app vieja */ } };
 let bloqueo = null;
 let reposo = false, temporizadorReposo = null; // reposo: la PC no responde (ver "Reposo" más abajo)
 async function mantenerEncendida() {
@@ -1595,7 +1600,7 @@ if (!CSS.supports('height', '100dvh')) {
   document.addEventListener('fullscreenchange', () => setTimeout(medirAlto, 100));
 }
 function alTocar() {
-  if (!document.fullscreenElement) document.documentElement.requestFullscreen?.().catch(() => {});
+  if (!APP && !document.fullscreenElement) document.documentElement.requestFullscreen?.().catch(() => {});
   mantenerEncendida();
   ctxAudio();
 }
@@ -2175,7 +2180,7 @@ async function abrirCamara() {
       video: { facingMode: cam.frente ? 'user' : 'environment', height: { ideal: cam.alto }, width: { ideal: Math.round(cam.alto * 16 / 9) } },
     });
   } catch (e) {
-    aviso(e.name === 'NotAllowedError' ? 'Permite la cámara en Chrome para usarla' : 'No se pudo abrir la cámara');
+    aviso(e.name === 'NotAllowedError' ? `Permite la cámara en ${APP ? 'la app Panel' : 'Chrome'} para usarla` : 'No se pudo abrir la cámara');
     cam.activa = false; estadoCamara(); return;
   }
   camVideo.srcObject = cam.stream;
@@ -2438,6 +2443,7 @@ function programarReposo() {
     reposo = true;
     bloqueo?.release().catch(() => {});
     bloqueo = null;
+    pantallaApp(false);
     $('#dInfo').textContent = 'PC desconectada';
     dormir();
   }, 30000);
@@ -2446,6 +2452,7 @@ function salirReposo() {
   clearTimeout(temporizadorReposo); temporizadorReposo = null;
   if (!reposo) return;
   reposo = false;
+  pantallaApp(true);
   despertar();
   mantenerEncendida();
 }

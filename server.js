@@ -2629,13 +2629,32 @@ function bateriasEquipos() {
   return todas;
 }
 
-// Abre el panel en Chrome del equipo. La URL lleva la serie para que la página sepa su perfil.
+// Abre el panel en el equipo: en la app «Panel» (android/, paquete net.panelcelular.app) si está
+// instalada y, si no, en Chrome como siempre. La URL lleva la serie para que la página sepa su
+// perfil. La app se abre por su entrada «AbrirDesdePc», que solo acepta al shell de adb, y
+// recibe la misma URL (así sabe el puerto); es un WebView a pantalla completa que carga esa
+// página, de modo que perfiles, recargas y túnel funcionan igual que en Chrome. En un equipo
+// con un WebView demasiado viejo (la tablet con Android 5.1) la propia app abre Chrome.
 const urlPanel = (eq) => `http://localhost:${PUERTO}/` + (SERIE.test(eq.serie) ? `?equipo=${eq.serie}` : '');
+const APP_PAQUETE = 'net.panelcelular.app';
+async function abrirEnApp(eq) {
+  const hay = await adbEquipo(eq, ['shell', 'pm', 'path', APP_PAQUETE]);
+  if (!hay || !/^package:/m.test(hay) || !eq.transporte) return false;
+  await adbEquipo(eq, ['shell', 'input', 'keyevent', 'KEYCODE_WAKEUP']);
+  // La URL va entre comillas simples: `adb shell` la pasa por el intérprete del equipo.
+  const out = await adbEquipo(eq, ['shell', 'am', 'start', '-n', `${APP_PAQUETE}/.AbrirDesdePc`,
+    '-a', 'android.intent.action.VIEW', '-d', `'${urlPanel(eq)}'`]);
+  const bien = out !== null && !/Error|Exception/i.test(out);
+  if (bien !== eq.conApp) log(bien ? `${eq.cfg.nombre}: panel abierto en la app` : `${eq.cfg.nombre}: no pude abrir la app; uso Chrome`);
+  eq.conApp = bien;
+  return bien;
+}
 async function abrirPanel(eq) {
   const ahora = Date.now();
+  if (eq.sinChrome && ahora < (eq.proximoAbrir || 0)) return;
+  if (await abrirEnApp(eq)) { eq.abierto = true; eq.sinChrome = false; return; }
   if (eq.sinChrome) {
-    // Ya falló una vez: sin encender la pantalla, espera a que Chrome esté instalado.
-    if (ahora < (eq.proximoAbrir || 0)) return;
+    // Ya falló una vez: sin encender la pantalla, espera a que Chrome (o la app) esté instalado.
     eq.proximoAbrir = ahora + 15000;
     const hay = await adbEquipo(eq, ['shell', 'pm', 'path', 'com.android.chrome']);
     if (!hay || !/^package:/m.test(hay)) return;

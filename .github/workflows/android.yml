@@ -1,0 +1,159 @@
+# Compila la app Android (android/) y, en un tag v*, publica la versión.
+#
+#   push a cualquier rama -> APK como artifact de la ejecución (se baja con `gh run download`).
+#   tag v1.2.3            -> además crea el Release v1.2.3 con:
+#                              panel-celular-1.2.3.apk  la app
+#                              panel-pc-1.2.3.zip       los archivos de la PC (sin android/ ni .github/)
+#
+# Firma: si el repositorio tiene los secretos ANDROID_KEYSTORE_BASE64, ANDROID_KEYSTORE_PASSWORD,
+# ANDROID_KEY_ALIAS y ANDROID_KEY_PASSWORD sale la APK de release firmada con esa clave; si no
+# (p. ej. en un fork), una de depuración. Un tag sin secretos falla: no se publica sin firmar.
+#
+# Versión de la app: versionName = el tag sin la "v", o 0.<número de ejecución> en una rama;
+# versionCode = el número de ejecución (siempre crece, así una APK nueva se instala encima).
+name: Android
+
+on:
+  push:
+    branches: ['**']
+    tags: ['v*']
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: android-${{ github.ref }}
+  cancel-in-progress: ${{ github.ref_type == 'branch' }}
+
+jobs:
+  apk:
+    name: Compilar la APK
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    outputs:
+      version: ${{ steps.version.outputs.nombre }}
+      firmada: ${{ steps.firma.outputs.firmada }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6.3.0
+        with:
+          distribution: temurin
+          java-version: '17'
+
+      # Comprueba además que gradle-wrapper.jar sea el oficial de Gradle.
+      - uses: gradle/actions/setup-gradle@8da46b539cd8fe6ab27ca75128919a18d757604c # v6.4.1
+
+      - name: Versión
+        id: version
+        env:
+          REF_TYPE: ${{ github.ref_type }}
+          REF_NAME: ${{ github.ref_name }}
+          RUN_NUMBER: ${{ github.run_number }}
+        run: |
+          if [ "$REF_TYPE" = "tag" ]; then
+            nombre="${REF_NAME#v}"
+            case "$nombre" in
+              ''|*[!0-9A-Za-z.+-]*) echo "::error::El tag '$REF_NAME' no sirve como versión (usa algo como v1.2.3)"; exit 1 ;;
+            esac
+          else
+            nombre="0.$RUN_NUMBER"
+          fi
+          echo "nombre=$nombre" >> "$GITHUB_OUTPUT"
+          echo "PANEL_VERSION_NAME=$nombre" >> "$GITHUB_ENV"
+          echo "PANEL_VERSION_CODE=$RUN_NUMBER" >> "$GITHUB_ENV"
+          echo "Versión $nombre (código $RUN_NUMBER)"
+
+      - name: Firma
+        id: firma
+        env:
+          KEYSTORE_BASE64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
+          REF_TYPE: ${{ github.ref_type }}
+        run: |
+          if [ -n "$KEYSTORE_BASE64" ]; then
+            printf '%s' "$KEYSTORE_BASE64" | base64 -d > "$RUNNER_TEMP/release.jks"
+            echo "PANEL_KEYSTORE=$RUNNER_TEMP/release.jks" >> "$GITHUB_ENV"
+            echo "firmada=si" >> "$GITHUB_OUTPUT"
+          elif [ "$REF_TYPE" = "tag" ]; then
+            echo "::error::Faltan los secretos de firma: no se publica una versión sin firmar"; exit 1
+          else
+            echo "firmada=no" >> "$GITHUB_OUTPUT"
+            echo "::notice::Sin secretos de firma: se compila la APK de depuración"
+          fi
+
+      - name: Compilar
+        working-directory: android
+        env:
+          PANEL_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+          PANEL_KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
+          PANEL_KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
+          FIRMADA: ${{ steps.firma.outputs.firmada }}
+        run: |
+          chmod +x gradlew
+          mkdir -p "$GITHUB_WORKSPACE/salida"
+          if [ "$FIRMADA" = "si" ]; then
+            ./gradlew --no-daemon assembleRelease
+            cp app/build/outputs/apk/release/app-release.apk "$GITHUB_WORKSPACE/salida/panel-celular-$PANEL_VERSION_NAME.apk"
+          else
+            ./gradlew --no-daemon assembleDebug
+            cp app/build/outputs/apk/debug/app-debug.apk "$GITHUB_WORKSPACE/salida/panel-celular-$PANEL_VERSION_NAME-debug.apk"
+          fi
+
+      - name: Comprobar la APK
+        run: |
+          apksigner="$(ls -d "$ANDROID_HOME"/build-tools/*/ | sort -V | tail -1)apksigner"
+          for apk in salida/*.apk; do
+            ls -l "$apk"
+            "$apksigner" verify --verbose --print-certs --min-sdk-version 21 "$apk" | grep -E "Verified using|certificate SHA-256"
+          done
+
+      - name: Borrar el keystore
+        if: always()
+        run: rm -f "$RUNNER_TEMP/release.jks"
+
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: panel-celular-apk
+          path: salida/*.apk
+          if-no-files-found: error
+          retention-days: 30
+
+  version:
+    name: Publicar la versión
+    if: github.ref_type == 'tag'
+    needs: apk
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: panel-celular-apk
+          path: salida
+
+      - name: Zip de la PC
+        env:
+          VERSION: ${{ needs.apk.outputs.version }}
+        run: |
+          # Solo lo que está en el repositorio (nunca config.json ni secretos, que git ignora),
+          # sin la app Android ni los flujos de GitHub. Dentro del zip las rutas van con "/".
+          git archive --format=zip --prefix="panel-celular/" -o "salida/panel-pc-$VERSION.zip" HEAD -- . \
+            ':(exclude)android' ':(exclude).github' ':(exclude).gitattributes'
+          unzip -l "salida/panel-pc-$VERSION.zip"
+          if unzip -Z1 "salida/panel-pc-$VERSION.zip" | grep -E '^panel-celular/(android|\.github)/'; then
+            echo "::error::El zip de la PC lleva carpetas que no debe"; exit 1
+          fi
+
+      - name: Crear el Release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ github.ref_name }}
+          VERSION: ${{ needs.apk.outputs.version }}
+        run: |
+          gh release create "$TAG" \
+            "salida/panel-celular-$VERSION.apk" "salida/panel-pc-$VERSION.zip" \
+            --title "Panel $VERSION" --generate-notes --verify-tag

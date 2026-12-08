@@ -37,3 +37,17 @@ node_modules/
 # Notas personales y ajustes locales de herramientas
 FUNCIONES-PENDIENTES.md
 .claude/
+
+# App Android (android/): compilación, ajustes locales y firma. El keystore vive fuera del
+# repositorio (%USERPROFILE%\.panel-celular-firma) y en los secretos de GitHub Actions.
+build/
+.gradle/
+.kotlin/
+local.properties
+*.jks
+*.keystore
+*.p12
+*.apk
+*.aab
+firma.properties
+keystore.properties

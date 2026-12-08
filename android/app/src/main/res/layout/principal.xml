@@ -1,0 +1,68 @@
+<?xml version="1.0" encoding="utf-8"?>
+<FrameLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    android:id="@+id/raiz"
+    android:layout_width="match_parent"
+    android:layout_height="match_parent"
+    android:background="@color/fondo">
+
+    <!-- El WebView se crea en MainActivity (y se vuelve a crear si su proceso muere). -->
+    <FrameLayout
+        android:id="@+id/marcoWeb"
+        android:layout_width="match_parent"
+        android:layout_height="match_parent" />
+
+    <LinearLayout
+        android:id="@+id/capa"
+        android:layout_width="match_parent"
+        android:layout_height="match_parent"
+        android:background="@color/fondo"
+        android:clickable="true"
+        android:gravity="center"
+        android:orientation="vertical"
+        android:padding="32dp">
+
+        <ProgressBar
+            android:id="@+id/capaGiro"
+            android:layout_width="40dp"
+            android:layout_height="40dp"
+            android:indeterminate="true" />
+
+        <TextView
+            android:id="@+id/capaTitulo"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="20dp"
+            android:gravity="center"
+            android:text="@string/buscando"
+            android:textColor="@color/texto"
+            android:textSize="22sp" />
+
+        <TextView
+            android:id="@+id/capaAyuda"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="10dp"
+            android:gravity="center"
+            android:maxWidth="420dp"
+            android:text="@string/buscando_ayuda"
+            android:textColor="@color/texto_suave"
+            android:textSize="15sp" />
+
+        <Button
+            android:id="@+id/capaAccion"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="24dp"
+            android:text="@string/boton_abrir_chrome"
+            android:visibility="gone" />
+
+        <Button
+            android:id="@+id/capaAjustes"
+            style="?android:attr/borderlessButtonStyle"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="12dp"
+            android:text="@string/boton_ajustes"
+            android:textColor="@color/texto_suave" />
+    </LinearLayout>
+</FrameLayout>
