@@ -1,0 +1,21 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_nombre">Panel</string>
+    <string name="buscando">Buscando el panel…</string>
+    <string name="buscando_ayuda">Conecta el cable USB a la PC y abre el panel (iniciar.cmd). Se reintenta solo.</string>
+    <string name="boton_ajustes">Ajustes</string>
+    <string name="boton_abrir_chrome">Abrir en Chrome</string>
+    <string name="webview_viejo">El navegador interno de este equipo es antiguo (versión %1$s) y no puede mostrar el panel.</string>
+    <string name="webview_viejo_ayuda">El panel se abre en Chrome. Esta app sirve aquí para abrirlo sola al encender el equipo.</string>
+    <string name="sin_navegador">No encontré Chrome ni otro navegador en este equipo.</string>
+    <string name="menu_titulo">Panel %1$s</string>
+    <string name="menu_recargar">Recargar el panel</string>
+    <string name="menu_encender_si">Abrir al encender el equipo: sí</string>
+    <string name="menu_encender_no">Abrir al encender el equipo: no</string>
+    <string name="menu_corriente_si">Abrir al conectar la corriente: sí</string>
+    <string name="menu_corriente_no">Abrir al conectar la corriente: no</string>
+    <string name="menu_permiso_encender">Permitir que se abra sola al encender…</string>
+    <string name="menu_salir">Salir</string>
+    <string name="menu_cancelar">Seguir en el panel</string>
+    <string name="permiso_encender_ayuda">Activa «Mostrar sobre otras apps» para Panel: así Android deja que se abra sola al encender.</string>
+</resources>

@@ -41,8 +41,25 @@ En un Samsung (en otras marcas es casi igual):
 3. Conecta el celular por USB. En su pantalla sale **«¿Permitir depuración USB?»**: marca
    **«Permitir siempre desde esta computadora»** y toca **Permitir**.
 4. El panel se abre solo en Chrome del celular. Listo.
+   (Si instalas la app **Panel**, se abre ahí a pantalla completa: ver más abajo.)
 
 Las siguientes veces solo es: `iniciar.cmd` y conectar el celular.
+
+## La app «Panel» para el celular (opcional)
+
+Con la app, el panel se ve a **pantalla completa**, sin la barra de Chrome, y se abre sola al
+conectar el cable.
+
+1. Baja `panel-celular-<versión>.apk` de la página *Releases* del proyecto.
+2. Pásala al celular e instálala (Android pedirá permiso para «instalar apps desconocidas»),
+   o desde la PC con el celular conectado: `adb install -r panel-celular-<versión>.apk`.
+3. Ábrela una vez. Desde entonces el panel de la PC la usa en lugar de Chrome.
+
+- Si la PC no está, la app dice **«Buscando el panel…»** y entra sola cuando aparece.
+- El botón **Atrás** abre un menú: recargar, abrir al encender el equipo (sí/no) y salir.
+- En equipos muy viejos (Android 5 o 6 sin actualizar) la app avisa que su navegador interno
+  es antiguo y abre el panel en Chrome.
+- Por ahora solo funciona con el cable USB.
 
 ## La ventanita de la PC
 

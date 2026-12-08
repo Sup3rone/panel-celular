@@ -141,7 +141,8 @@ no se envía.
 
 El panel atiende a **todos los equipos Android conectados** (hoy: el Samsung A25 y una tablet
 "alps 1016" con Android 5.1 y 1 GB de RAM), no solo a uno. Al arrancar, y cada vez que se
-conecta uno después, a cada equipo le hace `adb reverse` y le abre Chrome; todos los comandos
+conecta uno después, a cada equipo le hace `adb reverse` y le abre el panel (en la app «Panel»
+si la tiene instalada, ver *App Android «Panel»*; si no, en Chrome); todos los comandos
 llevan `adb -s <serie>`. El Escritorio y las preferencias son los mismos para todos.
 
 **Desde el 2026-12-06 la tablet entra por la red**: por la red directa de la PC, emparejada y
@@ -494,6 +495,95 @@ entrada de ese equipo) y vuelve a abrirlo. Para apagar toda la red directa: borr
 - **adb**: al equipo de `"redDirecta"` el panel no le abre Chrome ni le cambia la página; si lo
   ve por USB solo le mantiene el túnel y le lee la batería, igual que a un equipo de `"red"`.
 - Si `"redDirecta"` está mal escrita, el servidor no arranca y dice qué está mal.
+
+## App Android «Panel» (opcional)
+
+En `android/` está el código de una app propia para el celular: una sola pantalla que muestra
+el panel **a pantalla completa** (sin la barra de Chrome ni las del sistema), mantiene la
+pantalla encendida y vuelve sola cuando el servidor se reinicia. No es obligatoria: sin ella
+todo sigue en Chrome como siempre. **Hoy solo funciona por cable** (`adb reverse`); la entrada
+por Wi-Fi/QR es una fase posterior.
+
+- **Instalarla**: baja `panel-celular-<versión>.apk` de la página *Releases* del repositorio y,
+  con el celular conectado, `adb -s <serie> install -r panel-celular-<versión>.apk` (o copia la
+  APK al celular y ábrela). Nombre visible: **Panel**; paquete `net.panelcelular.app`.
+- **Qué hace el servidor**: al conectar un equipo, `abrirPanel` mira si tiene la app
+  (`pm path net.panelcelular.app`). Si la tiene, la abre con
+  `am start -n net.panelcelular.app/.AbrirDesdePc -d 'http://localhost:<puerto>/?equipo=<serie>'`;
+  si no (o si falla), abre Chrome igual que antes. Túnel, perfiles (`completo` / `ligero`),
+  recargas, batería e internet por cable no cambian: la app carga la misma página por el mismo
+  túnel. `"abrirAlConectar": false` vale también para la app.
+- **Sin servidor**: la app muestra «Buscando el panel…» y reintenta cada 3 s; cuando la PC
+  responde, el panel aparece solo. Tras 2 minutos sin panel deja que la pantalla se apague con
+  su tiempo normal (al volver, el servidor la enciende). Con el panel a la vista y la PC caída,
+  la página avisa a la app a los 30 s («PC desconectada») para lo mismo.
+- **Botón Atrás**: no cierra la app; abre un menú con *Recargar el panel*, *Abrir al encender
+  el equipo: sí/no*, *Salir* y, según el equipo, las opciones de abajo.
+- **Cómo la reconoce la página**: el user-agent termina en `PanelApp/<versión>` y existe
+  `window.PanelApp` (`version()` y `pantallaEncendida(bool)`). Lo demás del user-agent queda
+  igual, así que el perfil automático se decide como en Chrome.
+- **Permisos**: internet (solo para `localhost`: el archivo `network_security_config.xml` no
+  deja HTTP sin cifrar hacia ningún otro sitio), vibrar, cámara (la pide al usar la pestaña
+  Cámara) y arranque al encender. Sin Google Play Services ni bibliotecas de terceros.
+- **Enlaces a otra dirección** (p. ej. un equipo con las dos vías que pasa a «red»): la app
+  solo muestra `localhost`; lo demás lo abre en el navegador del equipo.
+
+### Arranque automático
+
+| Cuándo | Android 5 a 7.1 | Android 8 y 9 | Android 10 a 14 | Android 15 o posterior |
+|---|---|---|---|---|
+| Al conectar el cable con el panel abierto en la PC | sí (servidor, por adb) | sí (servidor) | sí (servidor) | sí (servidor) |
+| Al encender el equipo | sí | sí | solo con «Mostrar sobre otras apps» | no |
+| Al conectar la corriente | sí | no | no | no |
+
+- **Al conectar el cable** es la vía que siempre funciona y no depende de la app: la abre el
+  servidor por adb (enciende la pantalla y lanza la app).
+- **Al encender** usa `BOOT_COMPLETED`. Desde Android 10 el sistema no deja que una app abra
+  una pantalla por su cuenta desde segundo plano. De Android 10 a 14 lo permite si la app tiene
+  el permiso «Mostrar sobre otras apps» (el menú de la app ofrece *Permitir que se abra sola
+  al encender…*, que lleva a ese ajuste; la app no dibuja nada encima de otras). En Android 15
+  o posterior ese atajo ya no vale para una app normal: ahí queda el cable.
+- **Al conectar la corriente** (`ACTION_POWER_CONNECTED`): desde Android 8 ese aviso no se
+  entrega a receptores declarados en el manifiesto (habría que dejar un servicio siempre vivo
+  solo para escucharlo; no se hizo). En Android 7.1 o anterior sí llega.
+- Android solo entrega estos avisos **después de abrir la app a mano una vez**. Las dos
+  opciones se apagan en el menú de la app (botón Atrás).
+
+### Equipos con un WebView antiguo (la tablet con Android 5.1)
+
+La app usa el *WebView del sistema*. En la tablet «alps 1016» ese componente es
+`com.android.webview` versión **39** (de 2014), viene en la partición de sistema y no se
+actualiza desde la tienda; la página del panel necesita el equivalente a Chrome 80. Por eso
+ahí la app no intenta mostrar el panel: dice que el navegador interno es antiguo y **abre el
+panel en Chrome** (el Chrome 95 de la tablet sí puede), con el mismo identificador de pestaña
+que usa el servidor. Sirve como lanzador (al encender, o cuando la abre el servidor) y no se
+pierde nada respecto a hoy, pero tampoco se gana la pantalla completa. Opciones para tenerla en
+esa tablet, de menor a mayor esfuerzo: dejarlo así; instalar un WebView más nuevo como app de
+sistema (necesita root o una ROM distinta); o hacer que la app lleve su propio motor
+(GeckoView: unos 50 MB más y más memoria, mala idea con 1 GB de RAM).
+
+### Compilar y publicar
+
+Nadie necesita Android Studio: compila **GitHub Actions** (`.github/workflows/android.yml`).
+
+- Cada `git push` a cualquier rama compila la APK y la deja como *artifact* de la ejecución:
+  `gh run download <id> -n panel-celular-apk`. Versión `0.<número de ejecución>`.
+- Un tag `v*` crea además un **Release** con `panel-celular-<versión>.apk` y
+  `panel-pc-<versión>.zip` (los archivos de la PC que están en el repositorio, sin `android/`
+  ni `.github/`):
+
+  ```
+  git tag v1.0.0
+  git push origin v1.0.0
+  ```
+
+- **Firma**: la APK de release se firma con un keystore que **no está en el repositorio**. Vive
+  en `%USERPROFILE%\.panel-celular-firma\` (keystore, sus contraseñas y un LEEME) y en los
+  secretos de Actions `ANDROID_KEYSTORE_BASE64`, `ANDROID_KEYSTORE_PASSWORD`,
+  `ANDROID_KEY_ALIAS` y `ANDROID_KEY_PASSWORD`. Guarda una copia de esa carpeta: sin esa clave,
+  una versión nueva no se instala encima de la anterior (habría que desinstalar la app). Sin
+  secretos (un fork) las ramas compilan una APK de depuración y los tags fallan a propósito.
+- A mano, con el SDK de Android y JDK 17: `cd android` y `gradlew assembleDebug`.
 
 ## Escritorio (pantalla libre)
 
@@ -1197,6 +1287,10 @@ hasta 60 caracteres, `texto` 60, `icono` 16, `grupo` 40.
 - `discord-secreto.json` y `discord-token.json`: el Client Secret de tu aplicación de Discord y
   el permiso que diste (secretos: no los compartas; solo existen si usas el widget Discord).
 - `public/index.html`: el panel.
+- `android/`: la app Android «Panel» (Kotlin, sin dependencias): `MainActivity.kt` (WebView a
+  pantalla completa, «Buscando el panel…», menú), `ArranqueReceiver.kt` (abrir al encender) y
+  `Ajustes.kt` (lo que recuerda; ahí se añadirá la dirección por Wi-Fi). Ver «App Android».
+- `.github/workflows/android.yml`: compila la APK en cada push y publica el Release en un tag `v*`.
 - `pc.js` y `public/pc.html`: la ventanita de la PC (equipos, Discord, carpetas, la
   configuración en caliente, reiniciar y cerrar) y los tiempos de apagado de pantalla (`powercfg`). `.ventana-pc\` es el perfil de
   Chrome de esa ventanita (se crea solo; se puede borrar con la ventanita cerrada).

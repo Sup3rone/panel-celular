@@ -1,0 +1,6 @@
+# Los .cmd/.bat de Windows necesitan CRLF también en el zip que arma GitHub Actions (en Linux).
+*.cmd text eol=crlf
+*.bat text eol=crlf
+android/gradlew text eol=lf
+*.jar binary
+*.ttf binary

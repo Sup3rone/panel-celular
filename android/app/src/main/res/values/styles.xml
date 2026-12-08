@@ -1,0 +1,16 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <color name="fondo">#000000</color>
+    <color name="texto">#E6E6E6</color>
+    <color name="texto_suave">#8A8F98</color>
+    <color name="acento">#4FC3F7</color>
+    <color name="icono_fondo">#10141A</color>
+
+    <style name="TemaPanel" parent="@android:style/Theme.Material.NoActionBar">
+        <item name="android:windowBackground">@color/fondo</item>
+        <item name="android:colorAccent">@color/acento</item>
+        <item name="android:statusBarColor">@color/fondo</item>
+        <item name="android:navigationBarColor">@color/fondo</item>
+        <item name="android:windowFullscreen">true</item>
+    </style>
+</resources>

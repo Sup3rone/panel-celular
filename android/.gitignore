@@ -1,0 +1,13 @@
+# Compilación y datos locales de Android: nunca van al repositorio.
+.gradle/
+build/
+local.properties
+.idea/
+*.iml
+.kotlin/
+captures/
+# Firma: el keystore vive fuera del repo (y en los secretos de GitHub).
+*.jks
+*.keystore
+*.p12
+keystore.properties
