@@ -1,0 +1,39 @@
+# Datos y secretos de cada instalación: nunca van al repositorio.
+# (Lo que se sube es solo el código; cada quien crea su config.json al arrancar.)
+
+# Configuración y preferencias propias
+config.json
+preferencias.json
+preferencias.json.corrupto
+
+# Secretos
+.secreto-hook
+discord-secreto.json
+discord-token.json
+zona-wifi.json
+equipos-emparejados.json
+.env
+.env.*
+
+# Datos que escribe el panel al funcionar
+eventos.jsonl
+equipos-wifi.json
+.ventana-pc/
+
+# Respaldos, temporales, registros y capturas
+respaldos/
+*.bak
+*.tmp
+*.log
+*.corrupto
+capturas/
+/*.png
+/*.jpg
+
+# Herramientas de terceros y dependencias (se bajan aparte)
+gnirehtet/
+node_modules/
+
+# Notas personales y ajustes locales de herramientas
+FUNCIONES-PENDIENTES.md
+.claude/

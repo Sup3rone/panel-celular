@@ -1,0 +1,668 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Panel del celular</title>
+<style>
+  /* Ventanita de la PC (la abre iniciar.cmd en una ventana de Chrome de ~420 x 640). Toma el
+     tema y el acento que el panel tenga elegidos; los colores son los mismos de index.html. */
+  :root {
+    --fondo: #000; --tarjeta: #0f1216; --borde: #1d2229; --texto: #eceef1; --tenue: #8b929c;
+    --acento: #5eb1ff; --sobre-acento: #0a0c10; --activo: #5fe3a1; --alerta: #ff6b6b; --pulsado: #1a2028;
+    color-scheme: dark;
+  }
+  * { box-sizing: border-box; }
+  html, body { margin: 0; height: 100%; }
+  body { background: var(--fondo); color: var(--texto); font: 14px/1.4 system-ui, "Segoe UI", sans-serif; display: flex; flex-direction: column; user-select: none; }
+  header { flex: none; display: flex; align-items: center; gap: 8px; padding: 12px 16px 6px; }
+  header h1 { flex: 1; margin: 0; font-size: 16px; font-weight: 650; }
+  .vivo { display: flex; align-items: center; gap: 6px; color: var(--tenue); font-size: 12px; }
+  .vivo i { width: 8px; height: 8px; border-radius: 50%; background: var(--activo); }
+  .sin-panel .vivo i { background: var(--alerta); }
+  /* Pestañas: Inicio (lo de siempre) y la configuración. Si no caben, se deslizan. */
+  nav { flex: none; display: flex; gap: 2px; padding: 0 10px 8px; overflow-x: auto; scrollbar-width: none; }
+  nav::-webkit-scrollbar { display: none; }
+  nav button { flex: 1 0 auto; border: none; border-radius: 999px; padding: 5px 10px; color: var(--tenue); font-size: 13px; }
+  nav button.activa { background: var(--pulsado); color: var(--acento); font-weight: 600; }
+  main { flex: 1; overflow-y: auto; padding: 2px 12px 12px; scrollbar-width: thin; scrollbar-color: var(--borde) transparent; }
+  .panel { display: none; flex-direction: column; gap: 10px; }
+  .panel.activa { display: flex; }
+  section { background: var(--tarjeta); border: 1px solid var(--borde); border-radius: 14px; padding: 10px 12px 12px; }
+  h2 { margin: 0 0 8px; font-size: 11px; font-weight: 650; letter-spacing: .08em; text-transform: uppercase; color: var(--tenue); display: flex; align-items: center; gap: 4px; min-height: 24px; }
+  h2 span { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  h2 button { text-transform: none; letter-spacing: 0; font-weight: 400; color: var(--texto); }
+  .fila { display: flex; align-items: center; gap: 8px; min-height: 34px; }
+  .fila + .fila { border-top: 1px solid var(--borde); }
+  .fila .nombre { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .fila .dato { flex: none; color: var(--tenue); font-size: 12.5px; font-variant-numeric: tabular-nums; }
+  .ruta { direction: rtl; text-align: left; font-size: 13px; }   /* si no cabe, se corta por la izquierda */
+  .ruta bdi { direction: ltr; }
+  .ayuda { margin: 0; color: var(--tenue); font-size: 13px; }
+  .ayuda li { margin: 2px 0; }
+  ol.ayuda { padding-left: 20px; }
+  button { font: inherit; color: var(--texto); background: transparent; border: 1px solid var(--borde); border-radius: 9px; padding: 5px 10px; cursor: pointer; white-space: nowrap; }
+  button:hover { background: var(--pulsado); }
+  button:focus-visible, input:focus-visible, select:focus-visible, textarea:focus-visible { outline: 2px solid var(--acento); outline-offset: 1px; }
+  button:disabled { opacity: .45; cursor: default; }
+  button.chico { padding: 3px 8px; font-size: 12.5px; }
+  button.flecha { padding: 3px 6px; font-size: 11px; line-height: 1.3; }
+  button.acento { background: var(--acento); border-color: var(--acento); color: var(--sobre-acento); font-weight: 600; }
+  button.peligro { color: var(--alerta); }
+  button.armado { background: var(--alerta); border-color: var(--alerta); color: var(--fondo); }
+  /* Formularios de configuración */
+  input, select, textarea { font: inherit; color: var(--texto); background: var(--fondo); border: 1px solid var(--borde); border-radius: 9px; padding: 6px 9px; min-width: 0; }
+  input[type=text], input[type=password], input:not([type]) { width: 100%; }
+  input[type=color] { padding: 2px; width: 44px; height: 30px; cursor: pointer; }
+  input[type=checkbox] { width: 16px; height: 16px; margin: 0; accent-color: var(--acento); flex: none; }
+  .campo { display: flex; flex-direction: column; gap: 4px; margin-top: 10px; }
+  .campo:first-child { margin-top: 0; }
+  .campo > label, .campo > .etiqueta { font-size: 12.5px; color: var(--tenue); }
+  .campo .linea { display: flex; gap: 6px; align-items: center; }
+  .campo .linea > input, .campo .linea > select { flex: 1; }
+  .dos { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+  .dos > .campo { margin-top: 10px; }
+  .error { color: var(--alerta); font-size: 12.5px; }
+  .error:empty { display: none; }
+  .mal > input, .mal > select, .mal .linea > input { border-color: var(--alerta); }
+  .acciones { display: flex; gap: 8px; margin-top: 12px; }
+  .acciones button { flex: 1; padding: 7px 6px; }
+  .opcion { display: flex; align-items: center; gap: 10px; min-height: 36px; cursor: pointer; }
+  .opcion + .opcion, .opcion + .campo, .campo + .opcion { border-top: 1px solid var(--borde); margin-top: 8px; padding-top: 8px; }
+  .opcion span { flex: 1; }
+  .opcion small { display: block; color: var(--tenue); font-size: 12px; }
+  /* Interruptor */
+  .interruptor { appearance: none; width: 38px !important; height: 22px !important; border-radius: 999px; background: var(--borde); border: none; position: relative; cursor: pointer; transition: background .15s; padding: 0; }
+  .interruptor::after { content: ''; position: absolute; top: 3px; left: 3px; width: 16px; height: 16px; border-radius: 50%; background: var(--texto); transition: transform .15s; }
+  .interruptor:checked { background: var(--acento); }
+  .interruptor:checked::after { transform: translateX(16px); background: var(--sobre-acento); }
+  /* Lista de botones */
+  .boton .ico { flex: none; width: 26px; height: 26px; border-radius: 8px; display: grid; place-items: center; background: var(--pulsado); font-size: 15px; border: 1px solid transparent; }
+  .boton .nombre small { display: block; color: var(--tenue); font-size: 11.5px; overflow: hidden; text-overflow: ellipsis; }
+  .boton { min-height: 42px; gap: 5px; }
+  .paso { display: flex; gap: 5px; align-items: center; margin-top: 6px; }
+  .paso select { flex: none; width: 96px; padding: 6px 4px; }
+  .paso input { flex: 1; }
+  .paso.mal input { border-color: var(--alerta); }
+  details summary { cursor: pointer; color: var(--tenue); font-size: 12.5px; margin-top: 10px; }
+  code { font: 12px ui-monospace, Consolas, monospace; color: var(--texto); }
+  footer { flex: none; border-top: 1px solid var(--borde); padding: 10px 12px; background: var(--tarjeta); }
+  .botones { display: flex; gap: 8px; }
+  .botones button { flex: 1; padding: 8px 6px; min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+  .confirmar { display: none; align-items: center; gap: 8px; }
+  .confirmar p { flex: 1; margin: 0; font-size: 13px; }
+  footer.preguntando .botones { display: none; }
+  footer.preguntando .confirmar { display: flex; }
+  #aviso { position: fixed; left: 12px; right: 12px; bottom: 64px; padding: 9px 12px; border-radius: 10px; background: var(--texto); color: var(--fondo); font-size: 13px; opacity: 0; pointer-events: none; transition: opacity .2s; z-index: 5; }
+  #aviso.ver { opacity: 1; }
+  #apagado { display: none; margin: auto; text-align: center; color: var(--tenue); padding: 24px; }
+  .sin-panel main, .sin-panel footer, .sin-panel nav { display: none; }
+  .sin-panel #apagado { display: block; }
+</style>
+</head>
+<body>
+<header><h1>Panel del celular</h1><div class="vivo"><i></i><span id="vivo">Encendido</span></div></header>
+<nav id="tabs"></nav>
+<main>
+  <div class="panel" data-panel="inicio">
+    <section><h2><span>Equipos</span></h2><div id="equipos"></div></section>
+    <section><h2><span>Discord</span></h2><div id="discord" class="fila"></div></section>
+    <section><h2><span>Carpetas de fotos</span><button class="chico" data-agregar="fotos">Agregar…</button></h2><div id="fotos"></div></section>
+    <section><h2><span>Carpetas de videos</span><button class="chico" data-agregar="video">Agregar…</button></h2><div id="video"></div></section>
+  </div>
+  <div class="panel" data-panel="botones"><div id="pBotones" class="panel activa"></div></div>
+  <div class="panel" data-panel="equipos"><div id="pEquipos" class="panel activa"></div></div>
+  <div class="panel" data-panel="ajustes"><div id="pAjustes" class="panel activa"></div></div>
+  <div class="panel" data-panel="discord"><div id="pDiscord" class="panel activa"></div></div>
+  <div class="panel" data-panel="claude"><div id="pClaude" class="panel activa"></div></div>
+</main>
+<p id="apagado"></p>
+<footer id="pie">
+  <div class="botones">
+    <button id="bConfig">Carpeta del panel</button>
+    <button id="bReiniciar">Reiniciar panel</button>
+    <button id="bCerrar" class="peligro">Cerrar panel</button>
+  </div>
+  <div class="confirmar"><p id="pregunta"></p><button id="bSi" class="acento">Sí</button><button id="bNo">No</button></div>
+</footer>
+<div id="aviso" role="status"></div>
+<script id="datos" type="application/json">{{DATOS}}</script>
+<script>
+'use strict';
+var TOKEN = '{{TOKEN}}';
+var $ = function (s) { return document.querySelector(s); };
+var esc = function (s) { return String(s == null ? '' : s).replace(/[&<>"']/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]; }); };
+var estado = JSON.parse($('#datos').textContent);
+var cerrado = false; // se pulsó «Cerrar panel»: ya no se espera a que vuelva
+
+// Colores de cada tema del panel (fondo, tarjeta, borde, texto, tenue, acento, activo, alerta, pulsado).
+var TEMAS = {
+  amoled: ['#000', '#0f1216', '#1d2229', '#eceef1', '#8b929c', '#5eb1ff', '#5fe3a1', '#ff6b6b', '#1a2028'],
+  midnight: ['#0a0f1e', '#121930', '#232d4b', '#e6eaf6', '#8d99b8', '#7aa2ff', '#5fe3a1', '#ff6b6b', '#1c2647'],
+  calido: ['#14100c', '#1f1812', '#372b20', '#f4eadd', '#b09c88', '#f0a35e', '#a9d18a', '#ff7a6b', '#30251b'],
+  claro: ['#eef0f3', '#ffffff', '#d3d8df', '#15181c', '#57606b', '#1a66d6', '#0f8155', '#cf3030', '#e3e7ed'],
+  grafito: ['#16181c', '#1f2227', '#30343b', '#e8eaed', '#9aa1ab', '#8fb4e0', '#6fd3a4', '#ff6b6b', '#2a2e35'],
+  instrumento: ['#161512', '#1e1c18', '#38342c', '#ece6d8', '#a39b8b', '#ff6a2b', '#95b981', '#ff5b36', '#2e2b25'],
+  terminal: ['#010601', '#031006', '#11612a', '#4dff7a', '#22b94c', '#33ff66', '#33ff66', '#ff4545', '#0a2a12'],
+  neumorfismo: ['#2b2e33', '#32363c', '#3d4148', '#e6e8eb', '#a9aeb6', '#8ab4f8', '#7ddcb0', '#ff7b7b', '#25282c']
+};
+var ACENTOS = { azul: '#5eb1ff', cian: '#62d2f5', turquesa: '#4fd6c8', verde: '#5fe3a1', lima: '#b6e06a', ambar: '#f3c36b', naranja: '#ff9b5e', rosa: '#ff8fc0', violeta: '#b597ff' };
+var ACENTOS_CLARO = { azul: '#1a66d6', cian: '#0a7ea8', turquesa: '#0b7f7a', verde: '#0f8155', lima: '#5a7d00', ambar: '#946200', naranja: '#c4530b', rosa: '#c2327a', violeta: '#7445d1' };
+function ponerTema() {
+  var t = TEMAS[estado.tema] || TEMAS.amoled, r = document.documentElement.style, claro = estado.tema === 'claro';
+  ['--fondo', '--tarjeta', '--borde', '--texto', '--tenue', '--acento', '--activo', '--alerta', '--pulsado'].forEach(function (v, i) { r.setProperty(v, t[i]); });
+  var acento = (claro ? ACENTOS_CLARO : ACENTOS)[estado.acento];
+  if (acento) r.setProperty('--acento', acento);
+  r.setProperty('--sobre-acento', claro ? '#ffffff' : '#0a0c10');
+  r.setProperty('color-scheme', claro ? 'light' : 'dark');
+}
+
+var DISCORD = {
+  apagado: ['⚪', 'Apagado', 'sin configurar'],
+  cerrado: ['🟡', 'Abre Discord en la PC', ''],
+  'sin-autorizar': ['🟡', 'Falta autorizar', 'toca «Conectar Discord» en el celular'],
+  autorizando: ['🟡', 'Falta autorizar', 'acepta el aviso en la app de Discord'],
+  conectado: ['🟢', 'Conectado', ''],
+  error: ['🔴', 'No disponible', '']
+};
+function filaDiscord() {
+  var d = estado.discord || { estado: 'apagado' }, t = DISCORD[d.estado] || DISCORD.error;
+  return '<span>' + t[0] + '</span><span class="nombre">' + esc(t[1]) + '</span><span class="dato">' + esc(d.estado === 'conectado' ? (d.canal ? 'en ' + d.canal : 'sin llamada') : t[2]) + '</span>';
+}
+function pintarInicio() {
+  var eq = estado.equipos || [];
+  $('#equipos').innerHTML = eq.length ? eq.map(function (e) {
+    var b = e.bateria ? '🔋 ' + e.bateria.nivel + ' %' + (e.bateria.cargando ? ' ⚡' : '') : '';
+    return '<div class="fila"><span>' + (e.conectado ? '🟢' : '🔴') + '</span><span class="nombre">' + esc(e.nombre) + '</span>' +
+      '<span class="dato">' + esc(e.conectado ? [e.via, b].filter(Boolean).join(' · ') : 'desconectado') + '</span></div>';
+  }).join('') : '';
+  if (!eq.some(function (e) { return e.conectado; })) {
+    $('#equipos').innerHTML += estado.adb === 'sin-permiso'
+      ? '<p class="ayuda">📱 El celular pide permiso: acepta <b>«Permitir depuración USB»</b> en su pantalla.</p>'
+      : estado.adb === 'sin-adb' ? '<p class="ayuda">No encuentro <b>adb</b> en esta PC (se instala con instalar.cmd o con «winget install Google.PlatformTools»).</p>'
+      : '<ol class="ayuda"><li>Conecta el celular a la PC con el <b>cable USB</b>.</li><li>Activa la <b>depuración USB</b> (Ajustes → Opciones de desarrollador).</li><li>Acepta el aviso <b>«Permitir depuración USB»</b> en el celular.</li></ol>';
+  }
+  $('#discord').innerHTML = filaDiscord();
+  ['fotos', 'video'].forEach(function (tipo) {
+    var lista = (estado.carpetas || {})[tipo] || [];
+    $('#' + tipo).innerHTML = lista.length ? lista.map(function (r) {
+      return '<div class="fila"><span class="nombre ruta" title="' + esc(r) + '"><bdi>' + esc(r) + '</bdi></span>' +
+        '<button class="chico" data-abrir="' + tipo + '" data-ruta="' + esc(r) + '">Abrir</button>' +
+        '<button class="chico peligro" data-quitar="' + tipo + '" data-ruta="' + esc(r) + '">Quitar</button></div>';
+    }).join('') : '<p class="ayuda">' + (tipo === 'fotos' ? 'Sin carpetas. Las fotos salen en el modo descanso del celular.' : 'Sin carpetas. Los videos salen en la pestaña Videos del celular.') + '</p>';
+  });
+  document.querySelectorAll('[data-agregar]').forEach(function (b) { b.disabled = Boolean(estado.eligiendo); });
+}
+
+// ---------- Pestañas ----------
+var PESTANAS = [['inicio', 'Inicio'], ['botones', 'Botones'], ['equipos', 'Equipos'], ['ajustes', 'Ajustes'], ['discord', 'Discord'], ['claude', 'Claude']];
+var pestana = 'inicio';
+try { pestana = sessionStorage.getItem('pestana') || 'inicio'; } catch (e) { /* sin almacenamiento */ }
+function pintarPestanas() {
+  var hayClaude = Boolean(estado.ajustes && estado.ajustes.claude);
+  var visibles = PESTANAS.filter(function (p) { return p[0] !== 'claude' || hayClaude; });
+  if (!visibles.some(function (p) { return p[0] === pestana; })) pestana = 'inicio';
+  $('#tabs').innerHTML = visibles.map(function (p) { return '<button data-tab="' + p[0] + '"' + (p[0] === pestana ? ' class="activa"' : '') + '>' + p[1] + '</button>'; }).join('');
+  document.querySelectorAll('main > .panel').forEach(function (p) { p.classList.toggle('activa', p.dataset.panel === pestana); });
+}
+
+// Cada bloque de configuración se vuelve a dibujar solo cuando cambian sus datos, y nunca
+// mientras se está escribiendo en él (un campo «sucio» o con el cursor dentro).
+var pintado = {};
+function pintarSi(id, datos, html) {
+  var caja = document.getElementById(id), firma = JSON.stringify(datos);
+  if (pintado[id] === firma) return;
+  var a = document.activeElement;
+  if (pintado[id] !== undefined && (caja.querySelector('.sucio') || (a && caja.contains(a) && /^(INPUT|TEXTAREA)$/.test(a.tagName)))) return;
+  pintado[id] = firma;
+  caja.innerHTML = html();
+}
+function repintar(id) { delete pintado[id]; document.querySelectorAll('#' + id + ' .sucio').forEach(function (x) { x.classList.remove('sucio'); }); if (document.activeElement && document.getElementById(id).contains(document.activeElement)) document.activeElement.blur(); pintar(); }
+document.addEventListener('input', function (e) { if (e.target.matches('input:not([type=checkbox]):not([type=color]), textarea')) e.target.classList.add('sucio'); });
+
+// ---------- Botones ----------
+var TIPOS = { teclas: 'Teclas', abrir: 'Abrir', macro: 'Macro', sistema: 'Sistema' };
+var ACCIONES = { apagarPantalla: 'Apagar la pantalla de la PC', hibernar: 'Hibernar la PC' };
+var PASOS = { teclas: 'Teclas', escribir: 'Escribir', esperar: 'Esperar', abrir: 'Abrir' };
+var CLAVES_BOTON = ['id', 'texto', 'icono', 'tipo', 'teclas', 'destino', 'accion', 'grupo', 'color', 'confirmar', 'pasos'];
+var editor = null; // { indice (-1 = nuevo), b: copia editable, errores: { campo: texto }, paso }
+function botones() { return ((estado.ajustes || {}).botones || []).slice(); }
+function grupos(lista) { var g = []; lista.forEach(function (b) { var n = b.grupo || ''; if (g.indexOf(n) < 0) g.push(n); }); return g; }
+function resumen(b) {
+  if (b.tipo === 'teclas') return b.teclas || '';
+  if (b.tipo === 'abrir') return b.destino || '';
+  if (b.tipo === 'sistema') return ACCIONES[b.accion] || b.accion || '';
+  if (b.tipo === 'macro') return 'Macro · ' + (b.pasos || []).length + ((b.pasos || []).length === 1 ? ' paso' : ' pasos');
+  return b.tipo || '';
+}
+function htmlListaBotones() {
+  var lista = botones(), gs = grupos(lista);
+  var h = '<section><h2><span>Botones del celular</span><button class="chico acento" data-b-nuevo>Agregar…</button></h2>' +
+    '<p class="ayuda">Salen en la pestaña Control y en los widgets de botones. Solo se cambian aquí, nunca desde el celular.</p></section>';
+  if (!lista.length) return h + '<section><p class="ayuda">Todavía no hay botones.</p></section>';
+  gs.forEach(function (g, gi) {
+    var suyos = lista.map(function (b, i) { return { b: b, i: i }; }).filter(function (x) { return (x.b.grupo || '') === g; });
+    h += '<section><h2><span>' + esc(g || 'Sin grupo') + '</span>' +
+      '<button class="flecha" title="Subir el grupo" data-g-mover="-1" data-g="' + gi + '"' + (gi === 0 ? ' disabled' : '') + '>▲</button>' +
+      '<button class="flecha" title="Bajar el grupo" data-g-mover="1" data-g="' + gi + '"' + (gi === gs.length - 1 ? ' disabled' : '') + '>▼</button></h2>';
+    suyos.forEach(function (x, k) {
+      var b = x.b;
+      h += '<div class="fila boton"><span class="ico"' + (b.color ? ' style="border-color:' + esc(b.color) + ';color:' + esc(b.color) + '"' : '') + '>' + esc(b.icono || '·') + '</span>' +
+        '<span class="nombre" title="' + esc(b.id) + '">' + esc(b.texto || b.id) + (b.confirmar ? ' <span title="Pide confirmación">🔒</span>' : '') + '<small>' + esc(resumen(b)) + '</small></span>' +
+        '<button class="flecha" title="Subir" data-b-mover="-1" data-i="' + x.i + '"' + (k === 0 ? ' disabled' : '') + '>▲</button>' +
+        '<button class="flecha" title="Bajar" data-b-mover="1" data-i="' + x.i + '"' + (k === suyos.length - 1 ? ' disabled' : '') + '>▼</button>' +
+        '<button class="chico" data-b-editar="' + x.i + '">Editar</button>' +
+        '<button class="chico peligro" data-b-quitar="' + x.i + '">Quitar</button></div>';
+    });
+    h += '</section>';
+  });
+  return h;
+}
+function campo(nombre, etiqueta, dentro, ayuda) {
+  var err = editor && editor.errores[nombre];
+  return '<div class="campo' + (err ? ' mal' : '') + '" data-campo="' + nombre + '">' + (etiqueta ? '<label>' + etiqueta + '</label>' : '') + dentro +
+    (ayuda ? '<small class="ayuda">' + ayuda + '</small>' : '') + '<div class="error">' + esc(err || '') + '</div></div>';
+}
+function htmlEditor() {
+  var b = editor.b, a = estado.ajustes || {}, gs = grupos(botones()).filter(Boolean);
+  var op = function (mapa, v) { return Object.keys(mapa).map(function (k) { return '<option value="' + k + '"' + (k === v ? ' selected' : '') + '>' + esc(mapa[k]) + '</option>'; }).join(''); };
+  var h = '<section><h2><span>' + (editor.indice < 0 ? 'Botón nuevo' : 'Editar botón') + '</span></h2>';
+  h += '<div class="dos" style="grid-template-columns: 1fr 86px">' + campo('texto', 'Texto', '<input data-e="texto" maxlength="60" value="' + esc(b.texto) + '">') +
+    campo('icono', 'Icono', '<input data-e="icono" maxlength="16" value="' + esc(b.icono) + '" placeholder="🙂">') + '</div>';
+  h += '<div class="dos">' + campo('grupo', 'Grupo', '<input data-e="grupo" maxlength="40" list="listaGrupos" value="' + esc(b.grupo) + '" placeholder="Atajos">') +
+    campo('tipo', 'Qué hace', '<select data-e="tipo">' + op(TIPOS, b.tipo) + '</select>') + '</div>';
+  h += '<datalist id="listaGrupos">' + gs.map(function (g) { return '<option value="' + esc(g) + '">'; }).join('') + '</datalist>';
+  if (b.tipo === 'teclas') {
+    h += campo('teclas', 'Teclas', '<input data-e="teclas" spellcheck="false" value="' + esc(b.teclas) + '" placeholder="ctrl+shift+esc">',
+      'Únelas con <code>+</code>. Valen letras, números, <code>f1</code>–<code>f12</code> y: <code>' + esc((a.teclas || []).join(', ')) + '</code>');
+  } else if (b.tipo === 'abrir') {
+    h += campo('destino', 'Qué abre', '<input data-e="destino" spellcheck="false" value="' + esc(b.destino) + '" placeholder="https://…  o  D:\\Carpeta\\archivo.ext">' +
+      '<div class="linea"><button class="chico" data-elegir="archivo">Elegir archivo…</button><button class="chico" data-elegir="carpeta">Elegir carpeta…</button></div>',
+    'Una dirección web, un programa, un archivo o una carpeta de esta PC.');
+  } else if (b.tipo === 'sistema') {
+    h += campo('accion', 'Acción', '<select data-e="accion">' + op(ACCIONES, b.accion) + '</select>');
+  } else if (b.tipo === 'macro') {
+    var pasos = b.pasos.map(function (p, n) {
+      return '<div class="paso' + (editor.errores.pasos && editor.paso === n ? ' mal' : '') + '"><select data-p-tipo="' + n + '">' + op(PASOS, p.k) + '</select>' +
+        '<input data-p-valor="' + n + '" spellcheck="false" value="' + esc(p.v) + '" placeholder="' + { teclas: 'ctrl+c', escribir: 'texto a escribir', esperar: 'milisegundos (500)', abrir: 'ruta o dirección web' }[p.k] + '">' +
+        '<button class="flecha" title="Subir" data-p-mover="-1" data-n="' + n + '"' + (n === 0 ? ' disabled' : '') + '>▲</button>' +
+        '<button class="flecha" title="Bajar" data-p-mover="1" data-n="' + n + '"' + (n === b.pasos.length - 1 ? ' disabled' : '') + '>▼</button>' +
+        '<button class="flecha peligro" title="Quitar el paso" data-p-quitar="' + n + '">✕</button></div>';
+    }).join('');
+    h += campo('pasos', 'Pasos (se ejecutan en orden; máximo ' + (a.maxPasos || 40) + ')', pasos +
+      '<div class="linea" style="margin-top:6px"><button class="chico" data-p-nuevo' + (b.pasos.length >= (a.maxPasos || 40) ? ' disabled' : '') + '>Agregar paso</button></div>',
+    'Esperar va en milisegundos (de 0 a ' + (a.maxEspera || 10000) + ').');
+  }
+  h += '<label class="opcion" style="margin-top:10px"><input type="checkbox" data-e="conColor"' + (b.conColor ? ' checked' : '') + '><span>Color propio</span>' +
+    '<input type="color" data-e="color" value="' + esc(b.color) + '"' + (b.conColor ? '' : ' disabled') + '></label>';
+  h += '<div class="error" data-error-color>' + esc(editor.errores.color || '') + '</div>';
+  h += '<label class="opcion"><input type="checkbox" data-e="confirmar"' + (b.confirmar ? ' checked' : '') + '><span>Pedir confirmación en el celular<small>Para lo que no conviene tocar sin querer.</small></span></label>';
+  h += '<details' + (editor.errores.id ? ' open' : '') + '><summary>Avanzado</summary>' + campo('id', 'Identificador (único; vacío = se pone solo)', '<input data-e="id" spellcheck="false" maxlength="60" value="' + esc(b.id) + '">') + '</details>';
+  h += '<div class="error" style="margin-top:8px">' + esc(editor.errores.general || '') + '</div>';
+  h += '<div class="acciones"><button class="acento" data-e-guardar>Guardar</button><button data-e-cancelar>Cancelar</button></div></section>';
+  return h;
+}
+function abrirEditor(indice) {
+  var o = indice < 0 ? { tipo: 'teclas' } : botones()[indice], c3 = /^#[0-9a-f]{3}$/i.test(o.color || '');
+  editor = { indice: indice, original: o, errores: {}, paso: -1, b: {
+    id: o.id || '', texto: o.texto || '', icono: o.icono || '', grupo: o.grupo || '', tipo: TIPOS[o.tipo] ? o.tipo : 'teclas',
+    teclas: o.teclas || '', destino: o.destino || '', accion: ACCIONES[o.accion] ? o.accion : 'apagarPantalla',
+    pasos: (o.pasos || []).map(function (p) { var k = Object.keys(p || {})[0] || 'teclas'; return { k: PASOS[k] ? k : 'teclas', v: String(p[k] == null ? '' : p[k]) }; }),
+    conColor: Boolean(o.color), color: c3 ? '#' + o.color.slice(1).replace(/./g, '$&$&') : (o.color || '#5eb1ff'), confirmar: o.confirmar === true
+  } };
+  pintarBotones(true);
+  var primero = document.querySelector('#pBotones [data-e="texto"]'); if (primero) primero.focus();
+  $('main').scrollTop = 0;
+}
+function pintarBotones(forzar) {
+  if (editor) { if (forzar) $('#pBotones').innerHTML = htmlEditor(); return; }
+  if (forzar) delete pintado.pBotones;
+  pintarSi('pBotones', (estado.ajustes || {}).botones, htmlListaBotones);
+}
+function identificador(texto, lista, propio) {
+  var base = String(texto || 'boton').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '').slice(0, 40) || 'boton';
+  var id = base, n = 2;
+  while (lista.some(function (b, i) { return i !== propio && b.id === id; })) id = base + '-' + n++;
+  return id;
+}
+// Arma el botón tal como va en config.json (mismo orden de claves que los de fábrica).
+function botonDelEditor(lista) {
+  var e = editor.b, o = editor.original, b = {};
+  var texto = e.texto.trim(), icono = e.icono.trim(), grupo = e.grupo.trim();
+  if (!texto && !icono) throw { campo: 'texto', message: 'Ponle un texto o un icono' };
+  b.id = e.id.trim() || identificador(texto || grupo, lista, editor.indice);
+  if (texto) b.texto = texto;
+  if (icono) b.icono = icono;
+  b.tipo = e.tipo;
+  if (e.tipo === 'teclas') b.teclas = e.teclas.trim().toLowerCase();
+  else if (e.tipo === 'abrir') b.destino = e.destino.trim().replace(/^"(.*)"$/, '$1');
+  else if (e.tipo === 'sistema') b.accion = e.accion;
+  if (grupo) b.grupo = grupo;
+  if (e.conColor) b.color = e.color;
+  if (e.confirmar) b.confirmar = true;
+  if (e.tipo === 'macro') b.pasos = e.pasos.map(function (p, n) {
+    var paso = {};
+    if (p.k === 'esperar') { if (!/^\d{1,5}$/.test(p.v.trim())) throw { campo: 'pasos', paso: n, message: 'Esperar lleva un número de milisegundos' }; paso.esperar = Number(p.v.trim()); }
+    else paso[p.k] = p.k === 'escribir' ? p.v : p.v.trim();
+    return paso;
+  });
+  // Claves que la ventanita no conoce (puestas a mano en config.json): se conservan.
+  Object.keys(o).forEach(function (k) { if (CLAVES_BOTON.indexOf(k) < 0) b[k] = o[k]; });
+  return b;
+}
+async function guardarBotones(lista, hecho) {
+  recibir(await pedir('/api/pc/ajuste', { clave: 'botones', valor: lista }));
+  aviso(hecho || 'Guardado. Ya está en el celular.');
+}
+async function guardarEditor() {
+  var lista = botones(), b;
+  editor.errores = {}; editor.paso = -1;
+  try { b = botonDelEditor(lista); } catch (e) { editor.errores[e.campo] = e.message; editor.paso = e.paso == null ? -1 : e.paso; return pintarBotones(true); }
+  var indice = editor.indice;
+  if (indice >= 0) lista[indice] = b;
+  else {
+    // Al final de su grupo (o al final de todo si el grupo es nuevo).
+    var ultimo = -1; lista.forEach(function (x, i) { if ((x.grupo || '') === (b.grupo || '')) ultimo = i; });
+    indice = ultimo < 0 ? lista.length : ultimo + 1;
+    lista.splice(indice, 0, b);
+  }
+  try {
+    var d = await pedir('/api/pc/ajuste', { clave: 'botones', valor: lista });
+    editor = null; recibir(d); pintarBotones(true); aviso('Guardado. Ya está en el celular.');
+  } catch (e) {
+    var r = e.respuesta || {};
+    if (r.campo && (r.indice == null || r.indice === indice)) { editor.errores[r.campo] = e.message; editor.paso = r.paso == null ? -1 : r.paso; }
+    else editor.errores.general = e.message;
+    pintarBotones(true);
+    var mal = document.querySelector('#pBotones .mal'); if (mal) mal.scrollIntoView({ block: 'center' });
+  }
+}
+// Lo que se escribe en el editor se guarda en su copia al momento (sin redibujar, para no perder el cursor).
+document.addEventListener('input', function (e) {
+  if (!editor) return;
+  var t = e.target, d = t.dataset;
+  if (d.e) {
+    editor.b[d.e] = t.type === 'checkbox' ? t.checked : t.value;
+    if (d.e === 'tipo') { if (t.value === 'macro' && !editor.b.pasos.length) editor.b.pasos.push({ k: 'teclas', v: '' }); editor.errores = {}; pintarBotones(true); }
+    if (d.e === 'conColor') pintarBotones(true);
+  } else if (d.pValor != null) editor.b.pasos[Number(d.pValor)].v = t.value;
+  else if (d.pTipo != null) { editor.b.pasos[Number(d.pTipo)].k = t.value; pintarBotones(true); }
+});
+
+// ---------- Equipos ----------
+var PERFILES = { '': 'Automático', completo: 'Completo', ligero: 'Ligero' };
+function htmlEquipos() {
+  var lista = (estado.ajustes || {}).equipos || [];
+  if (!lista.length) return '<section><h2><span>Equipos</span></h2><p class="ayuda">Todavía no se ha conectado ningún equipo. Cuando conectes un celular por USB aparece aquí para ponerle nombre y elegir su perfil.</p></section>';
+  return lista.map(function (e) {
+    return '<section data-equipo="' + esc(e.serie) + '"><h2><span>' + (e.conectado ? '🟢 ' : '🔴 ') + esc(e.muestra) + '</span><small style="text-transform:none;letter-spacing:0;font-weight:400">' + esc(e.serie) + '</small></h2>' +
+      '<div class="dos" style="grid-template-columns: 1fr 120px"><div class="campo" data-campo="nombre"><label>Nombre</label><input data-q="nombre" maxlength="40" value="' + esc(e.nombre) + '" placeholder="' + esc(e.muestra) + '"></div>' +
+      '<div class="campo" data-campo="perfil"><label>Perfil</label><select data-q="perfil">' + Object.keys(PERFILES).map(function (k) { return '<option value="' + k + '"' + (k === e.perfil ? ' selected' : '') + '>' + PERFILES[k] + '</option>'; }).join('') + '</select></div></div>' +
+      '<div class="error"></div>' +
+      '<div class="acciones"><button class="acento" data-q-guardar>Guardar</button>' +
+      '<button class="peligro" data-q-olvidar' + (e.guardado && !e.enRed ? '' : ' disabled') + (e.enRed ? ' title="Lo usan «red» o «redDirecta» de config.json"' : !e.guardado ? ' title="No tiene nada guardado"' : '') + '>Olvidar</button></div></section>';
+  }).join('') + '<section><p class="ayuda"><b>Completo</b>: todo. <b>Ligero</b>: para equipos lentos (menos animaciones; el video flotante no se abre solo). <b>Automático</b>: la página decide según el equipo. Al guardar, la página de ese equipo se recarga sola.</p></section>';
+}
+
+// ---------- Ajustes ----------
+function htmlAjustes() {
+  var a = estado.ajustes || {}, c = a.clima || {}, hayCoord = c.lat != null && c.lon != null;
+  var ahora = c.ciudad ? esc(c.ciudad) + (hayCoord ? ' <span class="dato">(' + c.lat + ', ' + c.lon + ')</span>' : ' <span class="dato">(se buscará al haber internet)</span>') : hayCoord ? c.lat + ', ' + c.lon : 'sin configurar';
+  var descansos = (a.descansos || [1, 3, 5, 10, 0]).slice();
+  if (descansos.indexOf(a.descansoMinutos) < 0) descansos.unshift(a.descansoMinutos);
+  var unidades = a.unidades || [a.disco];
+  return '<section id="sClima"><h2><span>Clima</span></h2><p class="ayuda">Ahora: ' + ahora + '</p>' +
+    '<div class="campo" data-campo="ciudad"><label>Ciudad</label><div class="linea"><input data-c="ciudad" maxlength="80" value="' + esc(c.ciudad) + '" placeholder="Por ejemplo: Guadalajara"><button class="acento" data-c-guardar>Guardar</button></div><div class="error"></div></div>' +
+    '<details' + (hayCoord && !c.ciudad ? ' open' : '') + '><summary>Mi ciudad no aparece: escribir las coordenadas</summary><div class="campo" data-campo="lat"><div class="dos"><input data-c="lat" inputmode="decimal" placeholder="Latitud (20.67)" value="' + esc(c.ciudad || !hayCoord ? '' : c.lat) + '"><input data-c="lon" inputmode="decimal" placeholder="Longitud (-103.35)" value="' + esc(c.ciudad || !hayCoord ? '' : c.lon) + '"></div><div class="error"></div></div></details>' +
+    '<p class="ayuda" style="margin-top:8px">Para quitar el clima, deja todo vacío y guarda.</p></section>' +
+    '<section><h2><span>Celular</span></h2>' +
+    '<label class="opcion"><span>Modo descanso<small>Tras este tiempo sin tocarlo, el celular muestra el reloj o tus fotos.</small></span><select data-a="descansoMinutos" data-numero>' + descansos.map(function (m) { return '<option value="' + m + '"' + (m === a.descansoMinutos ? ' selected' : '') + '>' + (m ? m + ' min' : 'Nunca') + '</option>'; }).join('') + '</select></label>' +
+    '<label class="opcion"><span>Abrir el panel al conectar<small>Al enchufar el celular, se abre solo en su Chrome.</small></span><input type="checkbox" class="interruptor" data-a="abrirAlConectar"' + (a.abrirAlConectar ? ' checked' : '') + '></label>' +
+    '<label class="opcion"><span>Letras de las canciones<small>Se buscan en LRCLIB con el título y el artista.</small></span><input type="checkbox" class="interruptor" data-a="letras"' + (a.letras ? ' checked' : '') + '></label></section>' +
+    '<section><h2><span>Sistema</span></h2><label class="opcion"><span>Disco que se muestra<small>El de la pestaña Sistema y el widget Disco.</small></span><select data-a="disco">' + unidades.map(function (u) { return '<option value="' + esc(u) + '"' + (u === a.disco ? ' selected' : '') + '>' + esc(u.replace(/\\$/, '')) + '</option>'; }).join('') + '</select></label></section>' +
+    '<section><p class="ayuda">El puerto y el acceso por red se cambian a mano en <code>config.json</code> (ver el README) y piden reiniciar el panel.</p></section>';
+}
+
+// ---------- Discord ----------
+function htmlDiscord() {
+  var d = (estado.ajustes || {}).discord || {};
+  return '<section><h2><span>Estado</span></h2><div class="fila">' + filaDiscord() + '</div></section>' +
+    '<section id="sDiscord"><h2><span>Tu aplicación de Discord</span><button class="chico" data-d-guia>Guía paso a paso</button></h2>' +
+    '<p class="ayuda">Para ver en el celular quién está en tu llamada y silenciarte. Los dos datos salen de discord.com/developers → tu aplicación → OAuth2.</p>' +
+    '<div class="campo" data-campo="clientId"><label>Client ID (solo números)</label><input data-d="clientId" inputmode="numeric" spellcheck="false" autocomplete="off" value="' + esc(d.clientId) + '" placeholder="123456789012345678"><div class="error"></div></div>' +
+    '<div class="campo" data-campo="clientSecret"><label>Client Secret ' + (d.haySecreto ? '(ya hay uno guardado: vacío = se conserva)' : '(se guarda solo en esta PC)') + '</label><input data-d="clientSecret" type="password" spellcheck="false" autocomplete="new-password" placeholder="' + (d.haySecreto ? '•••••••• guardado' : 'pega aquí el Client Secret') + '"><div class="error"></div></div>' +
+    '<div class="error" data-general></div>' +
+    '<div class="acciones"><button class="acento" data-d-guardar>Guardar</button><button class="peligro" data-d-quitar' + (d.clientId ? '' : ' disabled') + '>Quitar Discord</button></div>' +
+    '<p class="ayuda" style="margin-top:8px">Después de guardar: abre Discord en la PC y toca <b>Conectar Discord</b> en el widget del celular.</p></section>';
+}
+
+// ---------- Claude Code ----------
+function htmlClaude() {
+  var c = (estado.ajustes || {}).claude;
+  if (!c) return '';
+  var tiempos = [15, 30, 45, 60, 90, 120];
+  if (tiempos.indexOf(c.permisosSegundos) < 0) tiempos.unshift(c.permisosSegundos);
+  return '<section><h2><span>Permisos desde el celular</span></h2>' +
+    '<label class="opcion"><span>Responder permisos en el celular<small>Cuando Claude Code pide permiso, la pregunta llega al celular. Si nadie responde, sale en la PC como siempre.</small></span><input type="checkbox" class="interruptor" data-a="permisosDesdeCelular"' + (c.permisosDesdeCelular ? ' checked' : '') + '></label>' +
+    '<label class="opcion"><span>Tiempo para responder<small>Pasado ese tiempo, la pregunta vuelve a la PC.</small></span><select data-a="permisosSegundos" data-numero>' + tiempos.map(function (s) { return '<option value="' + s + '"' + (s === c.permisosSegundos ? ' selected' : '') + '>' + s + ' s</option>'; }).join('') + '</select></label></section>' +
+    '<section id="sIgnorar"><h2><span>Carpetas ignoradas</span></h2><p class="ayuda">Las sesiones cuya carpeta contenga alguno de estos textos no salen en el celular ni mandan avisos.</p>' +
+    c.ignorarCarpetas.map(function (t, i) { return '<div class="fila"><span class="nombre">' + esc(t) + '</span><button class="chico peligro" data-i-quitar="' + i + '">Quitar</button></div>'; }).join('') +
+    '<div class="campo"><div class="linea"><input data-i-nueva maxlength="120" spellcheck="false" placeholder="Parte del nombre o de la ruta"><button class="acento" data-i-agregar>Agregar</button></div><div class="error"></div></div></section>';
+}
+
+function pintar() {
+  ponerTema();
+  pintarPestanas();
+  pintarInicio();
+  var a = estado.ajustes || {};
+  pintarBotones();
+  pintarSi('pEquipos', a.equipos, htmlEquipos);
+  pintarSi('pAjustes', [a.clima, a.descansoMinutos, a.abrirAlConectar, a.letras, a.disco, a.unidades], htmlAjustes);
+  pintarSi('pDiscord', [a.discord, estado.discord], htmlDiscord);
+  pintarSi('pClaude', a.claude, htmlClaude);
+}
+
+var temporizadorAviso;
+function aviso(texto, ms) {
+  var a = $('#aviso');
+  a.textContent = texto; a.classList.add('ver');
+  clearTimeout(temporizadorAviso);
+  temporizadorAviso = setTimeout(function () { a.classList.remove('ver'); }, ms || 3200);
+}
+function recibir(d) { if (d && d.carpetas) { estado = d; pintar(); } }
+async function pedir(ruta, cuerpo) {
+  var r = await fetch(ruta, { method: 'POST', headers: { 'Content-Type': 'application/json', 'X-Pc-Token': TOKEN }, body: JSON.stringify(cuerpo || {}) });
+  var d = await r.json().catch(function () { return {}; });
+  if (!r.ok || !d.ok) throw Object.assign(new Error(d.error || 'Error ' + r.status), { respuesta: d });
+  return d;
+}
+// Un ajuste suelto (interruptor o menú): se guarda al cambiarlo.
+async function ajustar(clave, valor, hecho) {
+  var d = await pedir('/api/pc/ajuste', { clave: clave, valor: valor });
+  recibir(d);
+  aviso(d.aviso || hecho || 'Guardado');
+  return d;
+}
+// Muestra un error bajo su campo dentro de una sección (o en su línea general).
+function errorEn(seccion, e) {
+  var r = e.respuesta || {}, errores = r.errores || (r.campo ? (function () { var o = {}; o[r.campo] = e.message; return o; })() : null);
+  seccion.querySelectorAll('.campo').forEach(function (c) { c.classList.remove('mal'); var x = c.querySelector('.error'); if (x) x.textContent = ''; });
+  var puesto = false;
+  if (errores) Object.keys(errores).forEach(function (k) {
+    var c = seccion.querySelector('[data-campo="' + k + '"]');
+    if (c) { c.classList.add('mal'); c.querySelector('.error').textContent = errores[k]; puesto = true; if (c.closest('details')) c.closest('details').open = true; }
+  });
+  if (!puesto) { var g = seccion.querySelector('[data-general]') || seccion.querySelector(':scope > .error'); if (g) g.textContent = e.message; else aviso(e.message, 5000); }
+}
+
+// Sondeo: cada 2 s pide el estado. Si el panel no contesta se avisa y se sigue intentando; si
+// contesta 403 es que se reinició (token nuevo): se recarga la página para traerlo.
+function sinPanel(si, texto) {
+  document.body.classList.toggle('sin-panel', si);
+  $('#vivo').textContent = si ? 'Apagado' : 'Encendido';
+  if (si) $('#apagado').innerHTML = texto;
+}
+async function sondear() {
+  if (cerrado) return;
+  try {
+    var r = await fetch('/api/pc/estado', { headers: { 'X-Pc-Token': TOKEN }, cache: 'no-store' });
+    if (r.status === 403) return location.reload();
+    if (r.ok) { sinPanel(false); recibir(await r.json()); }
+  } catch (e) {
+    if (!cerrado) sinPanel(true, 'El panel está apagado o reiniciándose…<br><small>Si lo cerraste, vuelve a abrir <b>iniciar.cmd</b>.</small>');
+  }
+  setTimeout(sondear, document.body.classList.contains('sin-panel') ? 1000 : 2000);
+}
+
+// «Quitar», «Olvidar»…: el primer clic arma el botón («¿Seguro?») y el segundo, en 3 s, lo hace.
+var armado = null, temporizadorArmado;
+function desarmar() { if (armado) { armado.classList.remove('armado'); armado.textContent = armado.dataset.textoNormal; } armado = null; clearTimeout(temporizadorArmado); }
+function confirmado(b, pregunta) {
+  if (armado === b) { armado = null; clearTimeout(temporizadorArmado); return true; }
+  desarmar(); armado = b; b.dataset.textoNormal = b.textContent; b.classList.add('armado'); b.textContent = pregunta; temporizadorArmado = setTimeout(desarmar, 3000);
+  return false;
+}
+document.addEventListener('click', async function (e) {
+  var b = e.target.closest('button');
+  if (!b || b.disabled) return;
+  var d = b.dataset;
+  try {
+    if (d.tab) { pestana = d.tab; try { sessionStorage.setItem('pestana', pestana); } catch (x) { /* sin almacenamiento */ } pintarPestanas(); $('main').scrollTop = 0; }
+    else if (d.agregar) {
+      b.disabled = true;
+      aviso('Elige la carpeta en la ventana de Windows que se abrió', 6000);
+      try {
+        var r = await pedir('/api/pc/carpeta/agregar', { tipo: d.agregar });
+        recibir(r);
+        aviso(r.cancelado ? 'No se agregó nada' : 'Carpeta agregada. Ya está en el celular.');
+      } finally { b.disabled = false; }
+    } else if (d.quitar) {
+      // La carpeta no se borra de la PC.
+      if (!confirmado(b, '¿Quitar?')) return;
+      recibir(await pedir('/api/pc/carpeta/quitar', { tipo: d.quitar, ruta: d.ruta }));
+      aviso('Quitada de la lista (la carpeta sigue en la PC)');
+    } else if (d.abrir) {
+      await pedir('/api/pc/carpeta/abrir', { tipo: d.abrir, ruta: d.ruta });
+    }
+    // ----- Botones -----
+    else if ('bNuevo' in d) abrirEditor(-1);
+    else if (d.bEditar != null) abrirEditor(Number(d.bEditar));
+    else if (d.bQuitar != null) {
+      if (!confirmado(b, '¿Quitar?')) return;
+      var l1 = botones(); l1.splice(Number(d.bQuitar), 1);
+      await guardarBotones(l1, 'Botón quitado');
+    } else if (d.bMover) {
+      // Cambia de lugar con su vecino del mismo grupo.
+      var l2 = botones(), i = Number(d.i), g = l2[i].grupo || '', j = i + Number(d.bMover);
+      while (j >= 0 && j < l2.length && (l2[j].grupo || '') !== g) j += Number(d.bMover);
+      if (j < 0 || j >= l2.length) return;
+      var t = l2[i]; l2[i] = l2[j]; l2[j] = t;
+      await guardarBotones(l2, 'Orden guardado');
+    } else if (d.gMover) {
+      var l3 = botones(), gs = grupos(l3), gi = Number(d.g), gj = gi + Number(d.gMover);
+      if (gj < 0 || gj >= gs.length) return;
+      var tg = gs[gi]; gs[gi] = gs[gj]; gs[gj] = tg;
+      var nueva = []; gs.forEach(function (n) { l3.forEach(function (x) { if ((x.grupo || '') === n) nueva.push(x); }); });
+      await guardarBotones(nueva, 'Orden guardado');
+    } else if ('eCancelar' in d) { editor = null; pintarBotones(true); }
+    else if ('eGuardar' in d) { b.disabled = true; await guardarEditor(); }
+    else if (d.elegir) {
+      b.disabled = true;
+      aviso('Elige en la ventana de Windows que se abrió', 6000);
+      try {
+        var re = await pedir('/api/pc/elegir', { que: d.elegir });
+        if (re.ruta && editor) { editor.b.destino = re.ruta; pintarBotones(true); aviso('Listo: revisa y guarda'); } else aviso('No se eligió nada');
+      } finally { b.disabled = false; }
+    } else if ('pNuevo' in d) { editor.b.pasos.push({ k: 'teclas', v: '' }); pintarBotones(true); var ult = document.querySelectorAll('#pBotones [data-p-valor]'); if (ult.length) ult[ult.length - 1].focus(); }
+    else if (d.pQuitar != null) { editor.b.pasos.splice(Number(d.pQuitar), 1); editor.paso = -1; pintarBotones(true); }
+    else if (d.pMover) {
+      var ps = editor.b.pasos, n = Number(d.n), m = n + Number(d.pMover);
+      if (m < 0 || m >= ps.length) return;
+      var tp = ps[n]; ps[n] = ps[m]; ps[m] = tp; editor.paso = -1; pintarBotones(true);
+    }
+    // ----- Equipos -----
+    else if ('qGuardar' in d || 'qOlvidar' in d) {
+      var sec = b.closest('[data-equipo]'), serie = sec.dataset.equipo;
+      if ('qOlvidar' in d) {
+        if (!confirmado(b, '¿Olvidar?')) return;
+        try { await pedir('/api/pc/ajuste', { clave: 'equipo', valor: { serie: serie, olvidar: true } }).then(function (r) { repintarCon(r, 'pEquipos'); }); aviso('Equipo olvidado'); }
+        catch (x) { errorEn(sec, x); }
+        return;
+      }
+      try {
+        var rq = await pedir('/api/pc/ajuste', { clave: 'equipo', valor: { serie: serie, nombre: sec.querySelector('[data-q="nombre"]').value, perfil: sec.querySelector('[data-q="perfil"]').value } });
+        repintarCon(rq, 'pEquipos'); aviso('Guardado. La página de ese equipo se recarga sola.');
+      } catch (x) { errorEn(sec, x); }
+    }
+    // ----- Clima -----
+    else if ('cGuardar' in d) {
+      var sc = $('#sClima'), v = function (k) { return sc.querySelector('[data-c="' + k + '"]').value; };
+      b.disabled = true;
+      try { var rc = await pedir('/api/pc/ajuste', { clave: 'clima', valor: { ciudad: v('ciudad'), lat: v('lat'), lon: v('lon') } }); repintarCon(rc, 'pAjustes'); aviso(rc.aviso || (rc.lugar ? 'Clima: ' + rc.lugar : 'Clima quitado'), rc.aviso ? 6000 : 3200); }
+      catch (x) { errorEn(sc, x); b.disabled = false; }
+    }
+    // ----- Discord -----
+    else if ('dGuia' in d) { await pedir('/api/pc/configurar'); aviso('La guía se abrió en tu navegador'); }
+    else if ('dGuardar' in d || 'dQuitar' in d) {
+      var sd = $('#sDiscord'), quitar = 'dQuitar' in d;
+      if (quitar && !confirmado(b, '¿Quitar?')) return;
+      try {
+        var rd = await pedir('/api/pc/ajuste', { clave: 'discord', valor: quitar ? {} : { clientId: sd.querySelector('[data-d="clientId"]').value, clientSecret: sd.querySelector('[data-d="clientSecret"]').value } });
+        repintarCon(rd, 'pDiscord'); aviso(quitar || !rd.ajustes.discord.clientId ? 'Discord apagado' : 'Guardado. Falta tocar «Conectar Discord» en el celular.', 5000);
+      } catch (x) { errorEn(sd, x); }
+    }
+    // ----- Claude Code: carpetas ignoradas -----
+    else if ('iAgregar' in d || d.iQuitar != null) {
+      var si = $('#sIgnorar'), listaI = (estado.ajustes.claude.ignorarCarpetas || []).slice();
+      if (d.iQuitar != null) { if (!confirmado(b, '¿Quitar?')) return; listaI.splice(Number(d.iQuitar), 1); }
+      else { var nuevaI = si.querySelector('[data-i-nueva]').value.trim(); if (!nuevaI) return; if (listaI.indexOf(nuevaI) < 0) listaI.push(nuevaI); }
+      try { repintarCon(await pedir('/api/pc/ajuste', { clave: 'ignorarCarpetas', valor: listaI }), 'pClaude'); aviso('Guardado'); }
+      catch (x) { si.querySelector('.campo .error').textContent = x.message; }
+    }
+    // ----- Pie -----
+    else if (b.id === 'bConfig') await pedir('/api/pc/abrir-panel');
+    else if (b.id === 'bReiniciar') preguntar('reiniciar', '¿Reiniciar el panel? Tarda unos segundos.');
+    else if (b.id === 'bCerrar') preguntar('cerrar', '¿Cerrar el panel? Los equipos se quedan sin él.');
+    else if (b.id === 'bNo') preguntar(null);
+    else if (b.id === 'bSi') {
+      var accion = pregunta; preguntar(null);
+      await pedir('/api/pc/' + accion);
+      if (accion === 'cerrar') {
+        cerrado = true;
+        sinPanel(true, 'Panel cerrado.<br><small>Para volver a usarlo abre <b>iniciar.cmd</b>.</small>');
+        setTimeout(function () { window.close(); }, 900); // en modo app, Chrome deja cerrar la ventana
+      } else sinPanel(true, 'Reiniciando el panel…');
+    }
+  } catch (err) { aviso(err.message, 5000); }
+});
+// Tras guardar un formulario: se toma el estado nuevo y ese bloque se dibuja de cero.
+function repintarCon(d, id) { if (d && d.carpetas) estado = d; repintar(id); }
+// Interruptores y menús de ajustes sueltos: se guardan al cambiarlos.
+document.addEventListener('change', async function (e) {
+  var t = e.target, clave = t.dataset.a;
+  if (!clave) return;
+  var valor = t.type === 'checkbox' ? t.checked : 'numero' in t.dataset ? Number(t.value) : t.value;
+  t.disabled = true;
+  try { await ajustar(clave, valor); }
+  catch (err) { aviso(err.message, 5000); delete pintado[t.closest('.panel[id]').id]; pintar(); } // vuelve a mostrar el valor real
+  finally { t.disabled = false; }
+});
+// Enter en un campo de texto = su botón de guardar.
+document.addEventListener('keydown', function (e) {
+  if (e.key === 'Escape') { preguntar(null); return; }
+  if (e.key !== 'Enter' || e.target.tagName !== 'INPUT') return;
+  var sec = e.target.closest('section'), b = sec && sec.querySelector('[data-e-guardar], [data-q-guardar], [data-c-guardar], [data-d-guardar], [data-i-agregar]');
+  if (b && !b.disabled) { e.preventDefault(); b.click(); }
+});
+var pregunta = null;
+function preguntar(accion, texto) {
+  pregunta = accion;
+  $('#pie').classList.toggle('preguntando', Boolean(accion));
+  if (accion) { $('#pregunta').textContent = texto; $('#bSi').textContent = accion === 'cerrar' ? 'Sí, cerrar' : 'Sí, reiniciar'; $('#bNo').focus(); }
+}
+
+pintar();
+setTimeout(sondear, 2000);
+</script>
+</body>
+</html>

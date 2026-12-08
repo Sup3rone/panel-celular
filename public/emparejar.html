@@ -1,0 +1,71 @@
+<!DOCTYPE html>
+<html lang="es-MX">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#000000">
+<title>Emparejar este equipo</title>
+<style>
+  * { box-sizing: border-box; }
+  html, body { height: 100%; margin: 0; }
+  body { background: #000; color: #eceef1; font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; display: flex; align-items: center; justify-content: center; padding: 24px; }
+  main { width: 100%; max-width: 440px; text-align: center; }
+  h1 { font-size: 26px; margin: 0 0 12px; font-weight: 600; }
+  p { color: #a6adb8; font-size: 16px; line-height: 1.5; margin: 0 0 20px; }
+  label { display: block; color: #a6adb8; font-size: 14px; margin-bottom: 8px; }
+  input { width: 100%; height: 72px; border-radius: 16px; border: 1px solid #3a424d; background: #0d1014; color: #fff; font-size: 40px; text-align: center; letter-spacing: 10px; font-family: inherit; outline: none; }
+  input:focus { border-color: #d97757; }
+  button { width: 100%; height: 56px; margin-top: 16px; border-radius: 16px; border: none; background: #d97757; color: #1a0f0a; font-size: 18px; font-weight: 600; font-family: inherit; }
+  button:disabled { opacity: .45; }
+  #estado { min-height: 48px; margin: 16px 0 0; font-size: 16px; color: #ffb4a8; }
+  #estado.bien { color: #8fd694; }
+  a { display: inline-block; min-height: 44px; line-height: 44px; padding: 0 12px; color: #a6adb8; font-size: 15px; }
+</style>
+</head>
+<body>
+<main>
+  <h1>Emparejar este equipo</h1>
+  <p>Para usar el panel por la red de la PC, escribe el código de 6 dígitos. Se pide en el panel del celular: <b>Ajustes → Emparejar tablet</b>. También sale en la ventana del panel en la PC.</p>
+  <form id="forma" autocomplete="off">
+    <label for="codigo">Código de emparejamiento</label>
+    <input id="codigo" name="codigo" type="tel" inputmode="numeric" pattern="[0-9]*" maxlength="6" autocomplete="off" aria-describedby="estado">
+    <button id="enviar" type="submit" disabled>Emparejar</button>
+  </form>
+  <div id="estado" role="status" aria-live="polite"></div>
+  <div id="vias"></div>
+</main>
+<script type="application/json" id="otras">{{VIAS}}</script>
+<script>
+'use strict';
+var campo = document.getElementById('codigo'), boton = document.getElementById('enviar'), estado = document.getElementById('estado');
+var ocupado = false;
+function decir(texto, bien) { estado.textContent = texto; estado.className = bien ? 'bien' : ''; }
+campo.addEventListener('input', function () {
+  campo.value = campo.value.replace(/\D/g, '').slice(0, 6);
+  boton.disabled = ocupado || campo.value.length !== 6;
+});
+document.getElementById('forma').addEventListener('submit', function (e) {
+  e.preventDefault();
+  if (ocupado || campo.value.length !== 6) return;
+  ocupado = true; boton.disabled = true; decir('Comprobando…', true);
+  fetch('/api/emparejar', { method: 'POST', headers: { 'Content-Type': 'application/json' }, credentials: 'same-origin', body: JSON.stringify({ codigo: campo.value }) })
+    .then(function (r) { return r.json().catch(function () { return {}; }).then(function (d) { return { ok: r.ok && d.ok === true, d: d, estado: r.status }; }); })
+    .then(function (r) {
+      if (r.ok) { decir('Listo. Abriendo el panel…', true); location.replace('/'); return; }
+      ocupado = false; campo.value = ''; campo.focus();
+      decir(r.d.error || ('No se pudo emparejar (error ' + r.estado + ').'), false);
+    }, function () { ocupado = false; boton.disabled = campo.value.length !== 6; decir('Sin conexión con la PC. Vuelve a intentar.', false); });
+});
+// Si este equipo también puede entrar por la red de casa (solo lectura), se ofrece el enlace.
+try {
+  var otras = JSON.parse(document.getElementById('otras').textContent) || [];
+  for (var i = 0; i < otras.length; i++) {
+    var a = document.createElement('a');
+    a.href = otras[i] + '?via=manual';
+    a.textContent = 'Usar la red de casa (solo lectura)';
+    document.getElementById('vias').appendChild(a);
+  }
+} catch (e) { /* sin otras vías */ }
+</script>
+</body>
+</html>

@@ -1,0 +1,27 @@
+{
+  "// nota": "Plantilla. No hace falta copiarla a mano: la pagina http://localhost:8765/configurar crea config.json a partir de este archivo. Las claves que empiezan con // son comentarios.",
+  "puerto": 8765,
+  "disco": "C:\\",
+  "abrirAlConectar": true,
+  "descansoMinutos": 3,
+  "letras": true,
+  "clima": { "ciudad": "Ciudad de México" },
+  "carpetasFotos": [],
+  "carpetasVideo": [],
+  "botones": [
+    {"id": "vol-bajar", "texto": "Bajar vol.", "icono": "🔉", "tipo": "teclas", "teclas": "volume_down", "grupo": "Volumen"},
+    {"id": "vol-mute", "texto": "Silencio", "icono": "🔇", "tipo": "teclas", "teclas": "volume_mute", "grupo": "Volumen"},
+    {"id": "vol-subir", "texto": "Subir vol.", "icono": "🔊", "tipo": "teclas", "teclas": "volume_up", "grupo": "Volumen"},
+    {"id": "captura", "texto": "Recorte", "icono": "✂️", "tipo": "teclas", "teclas": "win+shift+s", "grupo": "Atajos"},
+    {"id": "escritorio", "texto": "Escritorio", "icono": "🖥️", "tipo": "teclas", "teclas": "win+d", "grupo": "Atajos"},
+    {"id": "tareas", "texto": "Adm. tareas", "icono": "📊", "tipo": "teclas", "teclas": "ctrl+shift+esc", "grupo": "Atajos"},
+    {"id": "cerrar-ventana", "texto": "Cerrar ventana", "icono": "✖️", "tipo": "teclas", "teclas": "alt+f4", "grupo": "Atajos", "color": "#e5534b", "confirmar": true},
+    {"id": "captura-completa", "texto": "Captura completa", "icono": "📸", "tipo": "teclas", "teclas": "win+printscreen", "grupo": "Atajos"},
+    {"id": "apagar-pantalla", "texto": "Apagar pantalla", "icono": "🌙", "tipo": "sistema", "accion": "apagarPantalla", "grupo": "Energía"},
+    {"id": "hibernar", "texto": "Hibernar PC", "icono": "💤", "tipo": "sistema", "accion": "hibernar", "grupo": "Energía", "color": "#e5534b", "confirmar": true},
+    {"id": "youtube", "texto": "YouTube", "icono": "▶️", "tipo": "abrir", "destino": "https://www.youtube.com", "grupo": "Abrir"},
+    {"id": "discord-web", "texto": "Discord", "icono": "💬", "tipo": "abrir", "destino": "https://discord.com/app", "grupo": "Abrir"},
+    {"id": "pegar-limpio", "texto": "Pegar sin formato", "icono": "📋", "tipo": "macro", "grupo": "Macros", "color": "#8b7fd9", "pasos": [{"teclas": "ctrl+shift+v"}]},
+    {"id": "saludo", "texto": "Escribir saludo", "icono": "👋", "tipo": "macro", "grupo": "Macros", "color": "#57a6d9", "pasos": [{"escribir": "¡Hola! ¿Cómo estás? 😊"}]}
+  ]
+}
