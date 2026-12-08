@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Campos del diálogo «Escribir código» (emparejar por Wi-Fi). -->
+    <item name="wifiIp" type="id" />
+    <item name="wifiPuerto" type="id" />
+    <item name="wifiCodigo" type="id" />
+</resources>
