@@ -5,7 +5,7 @@
 //      que iniciar.cmd abre sola. Muestra los equipos, Discord y las carpetas de fotos y de
 //      videos (agregar con el selector de carpetas de Windows, quitar, abrir), y trae los
 //      botones Reiniciar panel y Cerrar panel. En sus otras pestañas se cambia la configuración
-//      (botones, equipos, clima, descanso, Discord…): la página manda { clave, valor } a
+//      (botones, equipos y su emparejamiento por Wi-Fi con QR, clima, descanso, Discord…): la página manda { clave, valor } a
 //      /api/pc/ajuste y server.js lo valida, lo guarda y lo aplica sin reiniciar. server.js
 //      solo deja llegar aquí lo que viene del navegador de la PC: por el túnel del cable de un
 //      equipo o por la red contesta 403.
@@ -408,6 +408,8 @@ function crear(ctx) {
       configurar: Boolean(ctx.configurar), reinicio: Boolean(ctx.lanzador), eligiendo: Boolean(eligiendo),
       // Lo que se puede cambiar desde aquí (botones, equipos, clima…); lo arma server.js.
       ajustes: ctx.ajustes(),
+      // Wi-Fi con emparejamiento: encendido o no, el código y el QR vigentes y los equipos emparejados.
+      wifi: ctx.wifi ? ctx.wifi() : null,
     };
   }
 
@@ -458,6 +460,17 @@ function crear(ctx) {
             const r = await ctx.cambiarAjuste(d.clave, d.valor);
             return json(res, 200, { ok: true, ...(r || {}), ...estado() });
           }
+          // Wi-Fi con emparejamiento (server.js): pedir un código con su QR, cancelarlo y quitar
+          // un equipo. Todo vuelve con el estado, que ya trae lo que hay que pintar.
+          case '/api/pc/wifi/emparejar':
+            ctx.emparejarWifi();
+            return json(res, 200, { ok: true, ...estado() });
+          case '/api/pc/wifi/cancelar':
+            ctx.cancelarWifi();
+            return json(res, 200, { ok: true, ...estado() });
+          case '/api/pc/wifi/quitar':
+            if (!d || typeof d.id !== 'string' || !ctx.quitarWifi(d.id)) return json(res, 404, { ok: false, error: 'Ese equipo ya no está emparejado', ...estado() });
+            return json(res, 200, { ok: true, ...estado() });
           case '/api/pc/elegir': {
             // Selector de Windows para el destino de un botón «abrir»: solo devuelve la ruta a
             // la página (no guarda nada; se valida cuando se guarda el botón).

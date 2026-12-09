@@ -2,17 +2,19 @@
 // Panel de escritorio para el celular.
 // Servidor local sin dependencias: escucha SOLO en 127.0.0.1 y llega al celular
 // por el cable USB con `adb reverse`. No abre nada a la red ni a internet, salvo que
-// config.json traiga "red" o "redDirecta" (ver "Acceso por la red local" y "Red directa").
+// config.json traiga "red" o "wifi" (ver "Acceso por la red local" y "Wi-Fi con emparejamiento").
 //
 // Un solo código para todos: lo básico funciona sin tocar nada y los extras están APAGADOS
 // hasta que config.json los enciende con su clave:
 //   "claudeCode"        sesiones, avisos y permisos de Claude Code (ver "Sesiones de Claude Code")
 //   "avatar"            widget del personaje 3D (necesita el proyecto avatar-harness)
-//   "red", "redDirecta" acceso por la red local / por el Wi-Fi propio de la PC
+//   "red"               acceso por la red local, solo lectura y solo para las IP de una lista
+//   "wifi"              acceso por Wi-Fi (HTTPS) para equipos emparejados con un QR, desde la app
 //   "internetPorCable"  compartir el internet de la PC por el cable (necesita la carpeta gnirehtet)
-//   "wifi" (por equipo) adb por Wi-Fi como respaldo del cable
+//   "wifi" (dentro de un equipo) adb por Wi-Fi como respaldo del cable
 
 const http = require('http');
+const https = require('https');
 const fs = require('fs');
 const path = require('path');
 const os = require('os');
@@ -22,6 +24,8 @@ const { spawn, execFile } = require('child_process');
 const discordRPC = require('./discord');
 const ventanaPC = require('./pc');
 const configurar = require('./configurar');
+const certificado = require('./certificado');
+const qr = require('./qr');
 
 const RAIZ = __dirname;
 const ARCHIVO_CONFIG = path.join(RAIZ, 'config.json');
@@ -35,6 +39,9 @@ const PRUEBA = process.env.PANEL_PRUEBA === '1';
 const SIN_ADB = PRUEBA || process.env.PANEL_SIN_ADB === '1';
 const SIN_NAVEGADOR = PRUEBA || process.env.PANEL_SIN_NAVEGADOR === '1';
 const SIN_AUXILIAR = PRUEBA || process.env.PANEL_SIN_AUXILIAR === '1';
+// Solo para probar el acceso por Wi-Fi sin Wi-Fi: PANEL_WIFI_LOCAL=1 hace que su servidor HTTPS
+// escuche también en 127.0.0.1 (se llega con `adb reverse tcp:<puerto wifi> tcp:<puerto wifi>`).
+const WIFI_LOCAL = process.env.PANEL_WIFI_LOCAL === '1';
 const PUERTO_ENV = /^\d{4,5}$/.test(process.env.PANEL_PUERTO || '') ? Number(process.env.PANEL_PUERTO) : 0;
 
 // Primer arranque: sin config.json no hay panel todavía. Se abre en el navegador de la PC una
@@ -626,10 +633,8 @@ const ultimo = { sistema: null, sesiones: null, musica: null, espejo: null };
 // de Claude Code, cámara, video flotante ni Discord (quién está en tu llamada).
 const EVENTOS_RED = new Set(['config', 'preferencias', 'sistema', 'sesiones', 'musica', 'letra', 'procesos', 'clima', 'aviso', 'recargar']);
 // Paneles que sí pueden responder (los que llegan por 127.0.0.1, es decir por adb reverse).
-// También cuentan los de la red directa: llegan con su equipo emparejado y tienen control.
+// También cuentan los que van por Wi-Fi: llegan con su equipo emparejado y tienen control.
 const hayPanelConControl = () => [...clientes].some((c) => !c.red);
-// Paneles que llegaron por 127.0.0.1 (cable o la propia PC): solo ellos administran el emparejamiento.
-const panelesLocales = () => [...clientes].filter((c) => !c.red && !c.directa);
 // La batería que va en "sistema" es la del equipo de CADA panel, no la misma para todos. El
 // servidor sabe de qué equipo es un panel cuando llega por la red (su IP) o por el túnel del
 // cable (cada equipo tiene su propio puerto, ver puertoDeCable): a ese se le manda solo la suya
@@ -660,10 +665,10 @@ function difundir(evento, datos, soloSiCambia = false) {
 // ---------- Discord (llamada de voz actual; ver discord.js) ----------
 // El evento "discord" lleva el estado, el canal y quién está en él. No está en EVENTOS_RED, así
 // que enviar() nunca lo manda a un panel de la red de casa (solo lectura); sí va por el cable y
-// por la red directa. Sin "discord" en config.json no se crea nada ni se emite el evento.
+// por Wi-Fi. Sin "discord" en config.json no se crea nada ni se emite el evento.
 const crearDiscord = () => DISCORD_CFG && discordRPC.crear({ cfg: DISCORD_CFG, raiz: RAIZ, log, alCambiar: (estado) => difundir('discord', estado, true) });
 let discord = crearDiscord();
-// Rutas /api/discord/*. Llegan aquí solo por el cable o la red directa (atender corta antes las
+// Rutas /api/discord/*. Llegan aquí solo por el cable o por Wi-Fi (atender corta antes las
 // de la red de casa) y todas piden el token de su vía. El celular manda, como mucho, true/false.
 function atenderDiscord(req, res, url, token) {
   const responder = (codigo, datos) => { res.writeHead(codigo, { 'Content-Type': 'application/json', 'Cache-Control': 'no-store' }); res.end(JSON.stringify(datos)); };
@@ -1658,21 +1663,18 @@ function guardarPreferencias(nuevas) {
 const PAGINA_BASE = fs.readFileSync(path.join(RAIZ, 'public', 'index.html'), 'utf8');
 const PAGINA = PAGINA_BASE.replace('{{TOKEN}}', TOKEN);
 const PAGINA_RED = PAGINA_BASE.replace('{{TOKEN}}', TOKEN_RED);
-const PAGINA_EMPAREJAR = config.redDirecta != null ? fs.readFileSync(path.join(RAIZ, 'public', 'emparejar.html'), 'utf8') : '';
 // La página lleva incrustadas las preferencias para pintarse ya con su tema y sus pestañas.
 // "red" (ver atender) = la pidió un equipo de la red local: va en solo lectura y con su token.
 function paginaConPreferencias(url, red, vias) {
   const inicio = JSON.stringify({
     prefs: preferencias, escritorioInicial: escritorioInicial(), minimos: WIDGETS,
     columnas: COLUMNAS, maxFilas: MAX_FILAS, maxWidgets: MAX_WIDGETS, avatar: avatarDisponible(),
-    equipo: equipoDePagina(url, red), soloLectura: Boolean(red && !red.directa), via: vias.via, vias: vias.vias,
-    // Solo la página servida por 127.0.0.1 administra el emparejamiento de la red directa.
-    emparejar: !red && Boolean(DIRECTA),
+    equipo: equipoDePagina(url, red), soloLectura: Boolean(red && !red.wifi), via: vias.via, vias: vias.vias,
     // Dónde se cambia la configuración (solo abre en la PC: la ventanita o /configurar).
     configurar: `localhost:${PUERTO}/pc`,
   }).replace(/</g, '\\u003c');
-  // Por la red directa la página lleva el token de sesión de SU equipo emparejado (nunca TOKEN).
-  const base = !red ? PAGINA : red.directa ? PAGINA_BASE.replace('{{TOKEN}}', red.token) : PAGINA_RED;
+  // Por Wi-Fi la página lleva el token de sesión de SU equipo emparejado (nunca TOKEN).
+  const base = !red ? PAGINA : red.wifi ? PAGINA_BASE.replace('{{TOKEN}}', red.token) : PAGINA_RED;
   return base.replace('{{TEMA}}', preferencias.tema).replace('{{TAM}}', preferencias.tamano)
     .replace('{{ACENTO}}', preferencias.acento).replace('{{RADIO}}', preferencias.radio)
     .replace('{{FUENTE}}', preferencias.fuente).replace('{{SUPERFICIE}}', preferencias.superficie)
@@ -1695,10 +1697,11 @@ const FUENTES_ARCHIVOS = new Map(['JetBrainsMono.ttf', 'VT323-Regular.ttf', 'Sha
 // mismo, antes de llegar a su ruta. Para permitir algo más hay que agregarlo a esta lista.
 const RUTAS_RED = new Set(['/', '/favicon.ico', '/api/stream', ...FUENTES_ARCHIVOS.keys()]);
 const MAX_PANELES_RED = 4;
-// Rutas que solo existen por 127.0.0.1, ni siquiera para un equipo emparejado de la red directa:
-// la página de la cámara para la PC (lleva el token de localhost), el hook de permisos (lo llama
-// permiso.mjs en la PC) y la administración del emparejamiento (pedir código, revocar).
-const RUTAS_SOLO_LOCAL = new Set(['/camara', '/api/permiso', '/api/emparejar/codigo', '/api/emparejados/revocar']);
+// Rutas que solo existen por 127.0.0.1, ni siquiera para un equipo emparejado por Wi-Fi: la
+// página de la cámara para la PC (lleva el token de localhost), el hook de permisos (lo llama
+// permiso.mjs en la PC) y el aviso de la app de cuál es su emparejamiento (solo por su cable).
+// Emparejar y quitar equipos se hace en la ventanita (/api/pc/wifi/*, ver pc.js).
+const RUTAS_SOLO_LOCAL = new Set(['/camara', '/api/permiso', '/api/wifi/vincular']);
 
 // Lo que va en el evento "config" de cada página (también cuando cambian las carpetas de fotos).
 const eventoConfig = (lectura) => ({ botones: botonesPublicos, descansoMinutos: config.descansoMinutos ?? 3, fotos: !lectura && CARPETAS_FOTO.length > 0 });
@@ -1709,15 +1712,27 @@ const pc = ventanaPC.crear({
   preferencias: () => preferencias,
   // Equipos conocidos (config.json) y vistos por adb. Cuenta como conectado el que tiene túnel
   // o una página abierta (la tablet por la red no pasa por adb).
-  equipos: () => [...new Set([...EQUIPOS_CONFIG.keys(), ...equipos.keys()])].map((serie) => {
-    const eq = equipos.get(serie), conPagina = [...clientes].some((c) => c.equipo === serie);
-    const porAdb = Boolean(eq && eq.transporte);
-    return {
-      nombre: configEquipo(serie).nombre, conectado: porAdb || conPagina,
-      via: porAdb ? (eq.porWifi ? 'Wi-Fi' : 'USB') : conPagina ? 'red' : '',
-      bateria: eq && eq.bateria ? { nivel: eq.bateria.nivel, cargando: Boolean(eq.bateria.cargando) } : null,
-    };
-  }),
+  // La vía: USB (o adb por Wi-Fi) si adb lo ve; Wi-Fi si entra emparejado por HTTPS; red si es
+  // la página de solo lectura. Un equipo emparejado del que aún no se sabe la serie (nunca ha
+  // ido por cable con la app nueva) sale en su propia fila mientras esté conectado.
+  equipos: () => [
+    ...[...new Set([...EQUIPOS_CONFIG.keys(), ...equipos.keys()])].map((serie) => {
+      const eq = equipos.get(serie), conPagina = [...clientes].some((c) => c.equipo === serie);
+      const porAdb = Boolean(eq && eq.transporte);
+      const porWifi = emparejados.some((e) => e.serie === serie && wifiAbierto(e.id));
+      return {
+        nombre: configEquipo(serie).nombre, conectado: porAdb || porWifi || conPagina,
+        via: porAdb ? (eq.porWifi ? 'adb por Wi-Fi' : 'USB') : porWifi ? 'Wi-Fi' : conPagina ? 'red' : '',
+        bateria: eq && eq.bateria ? { nivel: eq.bateria.nivel, cargando: Boolean(eq.bateria.cargando) } : null,
+      };
+    }),
+    ...emparejados.filter((e) => !e.serie && wifiAbierto(e.id)).map((e) => ({ nombre: e.nombre, conectado: true, via: 'Wi-Fi', bateria: null })),
+  ],
+  // Wi-Fi con emparejamiento: lo que muestra la pestaña Equipos y sus tres acciones.
+  wifi: () => estadoWifi(),
+  emparejarWifi: () => nuevoCodigo(),
+  cancelarWifi: () => { codigoEmparejar = null; },
+  quitarWifi: (id) => revocarEmparejado(id),
   adb: () => estadoAdb || 'esperando',
   discord: () => (discord ? { estado: (ultimo.discord && ultimo.discord.estado) || 'cerrado', canal: (ultimo.discord && ultimo.discord.canal && ultimo.discord.canal.nombre) || null } : { estado: 'apagado' }),
   carpetas: { fotos: CARPETAS_FOTO, video: CARPETAS_VIDEO },
@@ -1746,26 +1761,27 @@ const CTX_CONFIGURAR = {
 
 // red = null si la petición llegó por 127.0.0.1 (adb reverse). Si llegó por la red de casa,
 // { ip, equipo, hosts } del equipo permitido (solo lectura; ver "Acceso por la red local"). Si
-// llegó por la red directa y ya pasó el emparejamiento (ver atenderDirecta),
-// { directa: true, ip, equipo, hosts, token, emparejado }: control completo con SU token.
+// llegó por Wi-Fi (HTTPS) y ya pasó el emparejamiento (ver atenderWifi),
+// { wifi: true, ip, equipo, nombre, hosts, token, emparejado }: control con SU token (sin cámara).
 function atender(req, res, red) {
   // Rechaza cualquier Host que no sea el esperado (protege contra DNS rebinding).
   if (!(red ? red.hosts : HOSTS).has(req.headers.host)) { res.writeHead(421); return res.end(); }
   const url = new URL(req.url, 'http://localhost');
-  const directa = Boolean(red && red.directa);
-  const lectura = Boolean(red) && !directa; // red de casa: solo lectura
-  const token = directa ? red.token : red ? TOKEN_RED : TOKEN;
+  const wifi = Boolean(red && red.wifi);
+  const lectura = Boolean(red) && !wifi; // red de casa: solo lectura
+  const token = wifi ? red.token : red ? TOKEN_RED : TOKEN;
   if (lectura && !(req.method === 'GET' && RUTAS_RED.has(url.pathname))) {
     res.writeHead(403, { Connection: 'close' });
     return res.end();
   }
-  if (directa && RUTAS_SOLO_LOCAL.has(url.pathname)) { res.writeHead(403, { Connection: 'close' }); return res.end(); }
+  // Por Wi-Fi no hay cámara (la webcam para la PC va solo por cable) ni lo que es solo de la PC.
+  if (wifi && (RUTAS_SOLO_LOCAL.has(url.pathname) || url.pathname.startsWith('/api/camara/'))) { req.resume(); res.writeHead(403, { Connection: 'close' }); return res.end(); }
   // Página de configuración: solo el navegador de la PC (ni la red ni el túnel de un equipo).
   if (url.pathname === '/configurar' || url.pathname.startsWith('/configurar/')) {
     if (red || req.equipoCable) { req.resume(); res.writeHead(403, { Connection: 'close' }); return res.end(); }
     return configurar.atender(req, res, url, CTX_CONFIGURAR);
   }
-  // La ventanita de la PC: solo el navegador de la PC. Ni por la red (de casa o directa) ni por
+  // La ventanita de la PC: solo el navegador de la PC. Ni por la red (de casa o por Wi-Fi) ni por
   // el túnel del cable de un equipo (req.equipoCable, ver puertoDeCable).
   if (url.pathname === '/pc' || url.pathname.startsWith('/api/pc/')) {
     if (red || req.equipoCable) { req.resume(); res.writeHead(403, { Connection: 'close' }); return res.end(); }
@@ -1977,10 +1993,11 @@ function atender(req, res, red) {
   if (req.method === 'GET' && url.pathname === '/api/stream') {
     if (url.searchParams.get('t') !== token) { res.writeHead(403); return res.end(); }
     if (lectura && [...clientes].filter((c) => c.red).length >= MAX_PANELES_RED) { res.writeHead(503, { 'Cache-Control': 'no-store' }); return res.end(); }
-    if (directa && [...clientes].filter((c) => c.directa).length >= MAX_PANELES_RED) { res.writeHead(503, { 'Cache-Control': 'no-store' }); return res.end(); }
+    if (wifi && [...clientes].filter((c) => c.wifi).length >= MAX_PANELES_RED) { res.writeHead(503, { 'Cache-Control': 'no-store' }); return res.end(); }
     res.writeHead(200, { 'Content-Type': 'text/event-stream', 'Cache-Control': 'no-store', Connection: 'keep-alive' });
     res.red = lectura; // enviar() le filtra los eventos que no son de lectura
-    res.directa = directa;
+    res.wifi = wifi;
+    if (wifi) res.wifiId = red.emparejado.id;
     res.equipo = red ? red.equipo || '' : req.equipoCable; // de qué equipo es este panel (ver sistemaPara)
     res.write('retry: 2000\n\n');
     enviar(res, 'config', eventoConfig(lectura));
@@ -1989,34 +2006,24 @@ function atender(req, res, red) {
     for (const [ev, d] of Object.entries(ultimo)) if (d !== null || ev === 'musica') enviar(res, ev, d);
     enviar(res, 'camara', { visores: camara.visores.size });
     for (const p of permisos.values()) enviar(res, 'permiso', p.datos);
-    if (!red && DIRECTA) enviar(res, 'emparejar', estadoEmparejar());
     res.lento = url.searchParams.get('lento') === '1'; // panel con perfil ligero (ver difundir)
     clientes.add(res);
     revisarPip(); // para saber ya si hay un video flotante, sin esperar al siguiente sondeo
-    log(`Panel abierto${directa ? ` por la red directa desde ${red.ip} (${red.emparejado.nombre}, emparejado)` : red ? ` por la red desde ${red.ip} (solo lectura)` : ''} (${clientes.size} conectado${clientes.size > 1 ? 's' : ''})`);
+    log(`Panel abierto${wifi ? ` por Wi-Fi desde ${red.ip} (${red.emparejado.nombre}, emparejado)` : red ? ` por la red desde ${red.ip} (solo lectura)` : ''} (${clientes.size} conectado${clientes.size > 1 ? 's' : ''})`);
     req.on('close', () => { clientes.delete(res); log(`Panel cerrado${red ? ` (${red.ip})` : ''}`); });
     return;
   }
 
-  // Emparejamiento de la red directa: lo administra solo un panel de 127.0.0.1 (RUTAS_SOLO_LOCAL
-  // corta estas rutas por la red directa y la red de casa no pasa de RUTAS_RED).
-  if (req.method === 'POST' && url.pathname === '/api/emparejar/codigo') {
-    if (req.headers['x-panel-token'] !== token) { res.writeHead(403); return res.end(); }
-    req.resume();
-    if (!DIRECTA) { res.writeHead(404); return res.end(); }
-    nuevoCodigo();
-    res.writeHead(200, { 'Content-Type': 'application/json', 'Cache-Control': 'no-store' });
-    return res.end(JSON.stringify({ ok: true, ...estadoEmparejar() }));
-  }
-  if (req.method === 'POST' && url.pathname === '/api/emparejados/revocar') {
-    if (req.headers['x-panel-token'] !== token) { res.writeHead(403); return res.end(); }
-    if (!DIRECTA) { req.resume(); res.writeHead(404); return res.end(); }
-    leerCuerpo(req, 1024).then((buf) => {
-      let id;
-      try { id = String(JSON.parse(buf.toString()).id); } catch { res.writeHead(400); return res.end(); }
-      const ok = revocarEmparejado(id);
-      res.writeHead(ok ? 200 : 404, { 'Content-Type': 'application/json', 'Cache-Control': 'no-store' });
-      res.end(JSON.stringify({ ok, ...estadoEmparejar() }));
+  // La app, por su cable, dice cuál es su emparejamiento de Wi-Fi (ver vincularEmparejado). Solo
+  // por el túnel de un equipo: así la serie no la dice la petición, la pone el servidor.
+  if (req.method === 'POST' && url.pathname === '/api/wifi/vincular') {
+    if (red || !req.equipoCable || !/^application\/json\b/i.test(req.headers['content-type'] || '')) { req.resume(); res.writeHead(403, { Connection: 'close' }); return res.end(); }
+    leerCuerpo(req, 512).then((buf) => {
+      let d;
+      try { d = JSON.parse(buf.toString()); } catch { res.writeHead(400); return res.end(); }
+      const ok = Boolean(d) && vincularEmparejado(String(d.id), String(d.token), req.equipoCable);
+      res.writeHead(ok ? 200 : 403, { 'Content-Type': 'application/json', 'Cache-Control': 'no-store' });
+      res.end(JSON.stringify({ ok }));
     }, () => { res.writeHead(413); res.end(); });
     return;
   }
@@ -2202,7 +2209,6 @@ if (config.red != null) {
 }
 // ¿Este transporte de adb (serie por USB o "ip:puerto" por Wi-Fi) es de un equipo que entra por
 // la red? Con esos el panel no hace nada por adb.
-// (SERIES_RED incluye también al equipo de la red directa; se llena más abajo.)
 const SERIES_RED = new Set(RED ? RED.series : []);
 const esDeRed = (id) => SERIES_RED.has(id) || (Boolean(RED) && RED.permitidos.has(String(id).replace(/:\d+$/, '')));
 
@@ -2268,44 +2274,61 @@ function revisarRed() {
   if (!quiero.size && !escuchasRed.size) avisarRed(`Red local: esta PC no está en la red de ${[...RED.permitidos.keys()].join(', ')}; el panel sigue solo local (lo reviso cada 15 s)`);
 }
 
-// ---------- Red directa: Wi-Fi propio de la PC, control completo con emparejamiento ----------
-// La PC crea su propia red Wi-Fi (Zona con cobertura inalámbrica de Windows, zona-wifi.ps1) y
-// la tablet se conecta a ella. Opcional y cerrado por defecto:
-//   "redDirecta": { "ip": "<IP de la PC en su zona Wi-Fi>", "equipo": "<serie>", "encenderZona": true, "puerto": 8765 }
-//   - ip: la IP de esta PC en esa red. Se abre un listener SOLO en esa IP (nunca 0.0.0.0) y solo
-//     cuando la interfaz la tiene; se aceptan únicamente conexiones de su misma /24.
-//   - equipo: opcional, una serie de "equipos": nombre y perfil de la página.
-//   - encenderZona: al arrancar, enciende la zona Wi-Fi si la interfaz todavía no tiene la IP.
-// A diferencia de la red de casa (solo lectura), aquí un equipo EMPAREJADO tiene las mismas
-// funciones que por cable. Emparejar = escribir en el equipo un código de 6 dígitos que solo se
-// muestra en la PC y en un panel de 127.0.0.1 (5 minutos, un uso, 5 intentos). A cambio recibe
-// un token de equipo de 256 bits en una cookie HttpOnly; SameSite=Strict; aquí se guarda solo
-// su SHA-256 (equipos-emparejados.json). Sin esa cookie, por esta red solo existen la pantalla
-// de emparejar, /favicon.ico y POST /api/emparejar; todo lo demás da 403.
-let DIRECTA = null; // { ip, puerto, equipo, encenderZona }
-if (config.redDirecta != null) {
-  const mal = (m) => { throw new Error(`config.json, "redDirecta": ${m}`); };
-  const d = config.redDirecta;
-  if (!d || typeof d !== 'object' || Array.isArray(d)) mal('debe ser un objeto { "ip": "<IP de la PC en su zona Wi-Fi>", "equipo": "<serie>", "encenderZona": true }');
-  for (const k of Object.keys(d)) if (!['ip', 'equipo', 'encenderZona', 'puerto'].includes(k)) mal(`clave desconocida "${k}" (usa ip, equipo, encenderZona, puerto)`);
-  if (typeof d.ip !== 'string' || !net.isIPv4(d.ip) || /^(127|0)\./.test(d.ip)) mal(`"${d.ip}" no es una IPv4 válida para "ip"`);
-  if (d.puerto != null && !(Number.isInteger(d.puerto) && d.puerto >= 1024 && d.puerto <= 65535)) mal('"puerto" debe ser un número entre 1024 y 65535');
-  if (d.equipo != null && !EQUIPOS_CONFIG.has(d.equipo)) mal(`el equipo "${d.equipo}" no está en "equipos"`);
-  if (d.encenderZona != null && typeof d.encenderZona !== 'boolean') mal('"encenderZona" debe ser true o false');
-  DIRECTA = { ip: d.ip, puerto: d.puerto || PUERTO, equipo: d.equipo || null, encenderZona: d.encenderZona === true };
-  if (DIRECTA.equipo) SERIES_RED.add(DIRECTA.equipo); // por adb solo se le mantiene el túnel (ver esDeRed)
+// ---------- Wi-Fi con emparejamiento (HTTPS en la red de casa; apagado por defecto) ----------
+// Para usar el panel sin cable desde la app Android (android/). Solo existe si config.json trae
+//   "wifi": { "puerto": 8766 }
+// (se enciende y se apaga desde la ventanita de la PC, pestaña Equipos; sin reiniciar).
+//   - Un servidor HTTPS en cada IP privada que tenga esta PC (nunca 0.0.0.0), con un certificado
+//     autofirmado propio (certificado.js; certificado-wifi.pem, que git ignora). Solo se aceptan
+//     conexiones de la misma subred.
+//   - Emparejar: en la ventanita, «Emparejar celular por Wi-Fi» muestra un QR con las IP de la
+//     PC, el puerto, una clave de un solo uso y la huella SHA-256 del certificado; debajo, un
+//     código de 6 dígitos y la IP para escribirlos a mano. Valen 3 minutos, un uso y 5 intentos.
+//     La app comprueba la huella ANTES de mandar nada (con el código a mano la muestra y la
+//     persona la compara con la de la ventanita) y a cambio de la clave recibe un token de
+//     equipo de 256 bits. Aquí se guarda solo su SHA-256 (equipos-emparejados.json).
+//   - Cada petición lleva ese token en la cookie panel_equipo. Sin él, por aquí solo existen
+//     /favicon.ico (para saber si la vía responde) y POST /api/emparejar; lo demás da 401.
+//   - Un equipo emparejado tiene las mismas funciones que por cable, salvo la cámara (solo por
+//     cable) y lo que es solo de la PC (RUTAS_SOLO_LOCAL, /pc, /configurar).
+//   - «Quitar» en la ventanita lo revoca al instante: se borra y se le cortan las conexiones.
+const PUERTO_WIFI = 8766;
+function validarWifi(w) {
+  if (w == null || w === false) return null;
+  const mal = (m) => { throw new Error(`config.json, "wifi": ${m}`); };
+  if (typeof w !== 'object' || Array.isArray(w)) mal('debe ser un objeto { "puerto": 8766 } (o quítalo para apagar el Wi-Fi)');
+  for (const k of Object.keys(w)) if (k !== 'puerto') mal(`clave desconocida "${k}" (usa puerto)`);
+  const puerto = w.puerto == null ? PUERTO_WIFI : w.puerto;
+  if (!(Number.isInteger(puerto) && puerto >= 1024 && puerto <= 65535)) mal('"puerto" debe ser un número entre 1024 y 65535');
+  if (puerto === PUERTO || (RED && puerto === RED.puerto)) mal(`el puerto ${puerto} ya lo usa el panel; elige otro (p. ej. ${PUERTO_WIFI})`);
+  return { puerto };
 }
+let WIFI = validarWifi(config.wifi); // { puerto } | null
+const puertoWifi = WIFI ? WIFI.puerto : PUERTO_WIFI; // al apagarlo y volver a encenderlo desde la ventanita se conserva
+if (config.redDirecta != null) log('config.json: "redDirecta" (la zona Wi-Fi de la PC) ya no existe y se ignora; puedes borrarla. Su reemplazo es el Wi-Fi con emparejamiento (ventanita → Equipos).');
+const ARCHIVO_CERTIFICADO = path.join(RAIZ, 'certificado-wifi.pem');
+let certWifi = null; // { clave, cert, huella (Buffer) }: se crea la primera vez que se enciende el Wi-Fi
+function certificadoWifi() {
+  if (!certWifi) {
+    certWifi = certificado.cargar(ARCHIVO_CERTIFICADO);
+    if (certWifi.nuevo) log('Wi-Fi: certificado nuevo creado (certificado-wifi.pem). Los equipos emparejados con otro certificado tienen que emparejarse otra vez.');
+  }
+  return certWifi;
+}
+// La huella entera va en el QR; esta forma corta (48 bits) es la que se compara a ojo al
+// emparejar escribiendo el código: «A1B2-C3D4-E5F6».
+const huellaCorta = () => certificadoWifi().huella.toString('hex').slice(0, 12).toUpperCase().replace(/(.{4})(?=.)/g, '$1-');
 
 // ---- Equipos emparejados ----
 const ARCHIVO_EMPAREJADOS = path.join(RAIZ, 'equipos-emparejados.json');
-const MAX_EMPAREJADOS = 8, CODIGO_MS = 5 * 60e3, CODIGO_INTENTOS = 5;
-const COOKIE_EQUIPO = 'panel_equipo';
-let emparejados = []; // { id, nombre, hash (SHA-256 del token, hex), creado, ip, visto }
+const MAX_EMPAREJADOS = 8, CODIGO_MS = 3 * 60e3, CODIGO_INTENTOS = 5;
+let emparejados = []; // { id, nombre, hash (SHA-256 del token, hex), creado, ip, visto, serie }
 try {
   const o = JSON.parse(fs.readFileSync(ARCHIVO_EMPAREJADOS, 'utf8'));
   emparejados = (Array.isArray(o.equipos) ? o.equipos : []).filter((e) => e && /^[0-9a-f]{12}$/.test(e.id) && /^[0-9a-f]{64}$/.test(e.hash))
     .slice(0, MAX_EMPAREJADOS)
-    .map((e) => ({ id: e.id, nombre: String(e.nombre || 'Equipo').slice(0, 60), hash: e.hash, creado: Number(e.creado) || 0, ip: String(e.ip || ''), visto: Number(e.visto) || 0 }));
+    .map((e) => ({ id: e.id, nombre: String(e.nombre || 'Equipo').slice(0, 60), hash: e.hash, creado: Number(e.creado) || 0, ip: String(e.ip || ''), visto: Number(e.visto) || 0,
+      serie: typeof e.serie === 'string' && SERIE.test(e.serie) ? e.serie : '' }));
 } catch (e) { if (e.code !== 'ENOENT') log('equipos-emparejados.json no se pudo leer (se toma como vacío):', e.message); }
 let emparejadosSucio = false;
 function guardarEmparejados() {
@@ -2317,71 +2340,84 @@ function guardarEmparejados() {
 // "visto" (último uso) se anota en memoria y se escribe como mucho cada 10 minutos.
 setInterval(() => { if (emparejadosSucio) guardarEmparejados(); }, 10 * 60e3);
 
-// El token de equipo no se puede volver a servir (solo se guarda su hash), así que la página de
-// la red directa usa un token de sesión derivado del equipo, nuevo en cada arranque. Solo vale
-// junto con la cookie del equipo (ver atenderDirecta): solo, no abre nada.
+// El token de equipo no se puede volver a servir (solo se guarda su hash), así que la página
+// que va por Wi-Fi usa un token de sesión derivado del equipo, nuevo en cada arranque. Solo vale
+// junto con la cookie del equipo (ver atenderWifi): solo, no abre nada.
 const SECRETO_SESION = crypto.randomBytes(32);
 const tokenSesion = (id) => crypto.createHmac('sha256', SECRETO_SESION).update(id).digest('hex').slice(0, 32);
 const socketsEmparejados = new Map(); // id -> Set de sockets abiertos (para cortarlos al revocar)
+const wifiAbierto = (id) => (socketsEmparejados.get(id) || { size: 0 }).size > 0;
 
-let codigoEmparejar = null; // { valor, vence, fallos }
+// ---- Emparejar ----
+let codigoEmparejar = null; // { numero (6 dígitos), clave (la del QR), vence, fallos, qr }
 const codigoVigente = () => {
   if (codigoEmparejar && Date.now() > codigoEmparejar.vence) codigoEmparejar = null;
   return codigoEmparejar;
 };
-// Lo que ve un panel de 127.0.0.1 en Ajustes: el código vigente (si hay) y los equipos emparejados.
-function estadoEmparejar() {
-  const c = codigoVigente();
+const ipsWifi = () => [...escuchasWifi].filter(([ip, e]) => e.s.listening && ip !== '127.0.0.1').map(([ip]) => ip);
+// Lo que ve la ventanita de la PC (nunca sale por la red ni por el cable de un equipo).
+function estadoWifi() {
+  const c = WIFI ? codigoVigente() : null;
   return {
-    codigo: c ? { valor: c.valor, vence: c.vence, fallos: c.fallos, intentos: CODIGO_INTENTOS } : null,
-    equipos: emparejados.map((e) => ({ id: e.id, nombre: e.nombre, creado: e.creado, ip: e.ip, visto: e.visto, abierto: (socketsEmparejados.get(e.id) || { size: 0 }).size > 0 })),
-    red: { ip: DIRECTA.ip, puerto: DIRECTA.puerto, escuchando: Boolean(escuchaDirecta && escuchaDirecta.listening) },
+    activo: Boolean(WIFI), puerto: WIFI ? WIFI.puerto : PUERTO_WIFI, ips: WIFI ? ipsWifi() : [],
+    huella: WIFI ? huellaCorta() : '', max: MAX_EMPAREJADOS,
+    codigo: c ? { numero: c.numero, vence: c.vence, fallos: c.fallos, intentos: CODIGO_INTENTOS, qr: c.qr } : null,
+    equipos: emparejados.map((e) => ({
+      id: e.id, nombre: e.serie ? configEquipo(e.serie).nombre : e.nombre, modelo: e.nombre, serie: e.serie,
+      creado: e.creado, ip: e.ip, visto: e.visto, conectado: wifiAbierto(e.id),
+    })),
   };
 }
-function avisarEmparejar() { for (const c of panelesLocales()) enviar(c, 'emparejar', estadoEmparejar()); }
 function nuevoCodigo() {
-  const valor = String(crypto.randomInt(0, 1e6)).padStart(6, '0');
-  codigoEmparejar = { valor, vence: Date.now() + CODIGO_MS, fallos: 0 };
-  log(`Emparejar: escribe en la tablet el código  ${valor.slice(0, 3)} ${valor.slice(3)}  (vale 5 minutos, un solo uso)`);
-  setTimeout(() => { if (!codigoVigente()) avisarEmparejar(); }, CODIGO_MS + 500);
-  avisarEmparejar();
+  if (!WIFI) throw errorAjuste('El acceso por Wi-Fi está apagado', { codigo: 409 });
+  const ips = ipsWifi();
+  if (!ips.length) throw errorAjuste('Esta PC no está en una red local (¿sin Wi-Fi ni cable de red?)', { codigo: 409 });
+  if (emparejados.length >= MAX_EMPAREJADOS) throw errorAjuste(`Ya hay ${MAX_EMPAREJADOS} equipos emparejados: quita alguno primero`, { codigo: 409 });
+  const numero = String(crypto.randomInt(0, 1e6)).padStart(6, '0');
+  const clave = crypto.randomBytes(16).toString('base64url');
+  // Lo que lee la app al escanear: IP(s) de la PC, puerto, clave de un solo uso y huella del certificado.
+  const texto = `panelcelular:1?h=${ips.join(',')}&p=${WIFI.puerto}&c=${clave}&f=${certificadoWifi().huella.toString('base64url')}`;
+  const { n, filas } = qr.generar(texto);
+  codigoEmparejar = { numero, clave, vence: Date.now() + CODIGO_MS, fallos: 0, qr: { n, filas } };
+  log('Wi-Fi: código de emparejamiento creado (vale 3 minutos, un solo uso); está en la ventanita de la PC');
 }
-// Devuelve { ok: true, cookie } o { ok: false, codigo (HTTP), error }.
-function intentarEmparejar(valor, ip) {
+// Devuelve { ok: true, id, token, nombre } o { ok: false, codigo (HTTP), error }.
+function intentarEmparejar(valor, ip, modelo) {
   const c = codigoVigente();
-  if (!c) return { ok: false, codigo: 410, error: 'No hay un código vigente. Pide uno nuevo en el panel del celular (Ajustes → Emparejar tablet).' };
-  const a = Buffer.from(String(valor)), b = Buffer.from(c.valor);
-  if (a.length !== b.length || !crypto.timingSafeEqual(a, b)) {
+  if (!c) return { ok: false, codigo: 410, error: 'No hay un código vigente. Pide uno nuevo en la PC (ventanita → Equipos → Emparejar celular por Wi-Fi).' };
+  const igual = (a, b) => { const x = Buffer.from(String(a)), y = Buffer.from(b); return x.length === y.length && crypto.timingSafeEqual(x, y); };
+  if (!igual(valor, c.numero) && !igual(valor, c.clave)) {
     c.fallos++;
     const quedan = CODIGO_INTENTOS - c.fallos;
     if (quedan <= 0) {
       codigoEmparejar = null;
-      log(`Emparejar: ${CODIGO_INTENTOS} códigos incorrectos desde ${ip}; el código quedó anulado`);
-      avisarEmparejar();
-      return { ok: false, codigo: 403, anulado: true, error: 'Demasiados intentos: el código se anuló. Pide uno nuevo.' };
+      log(`Wi-Fi: ${CODIGO_INTENTOS} códigos incorrectos (el último desde ${ip}); el código quedó anulado`);
+      return { ok: false, codigo: 403, anulado: true, error: 'Demasiados intentos: el código se anuló. Pide uno nuevo en la PC.' };
     }
-    avisarEmparejar();
     return { ok: false, codigo: 403, error: `Código incorrecto. Queda${quedan === 1 ? '' : 'n'} ${quedan} intento${quedan === 1 ? '' : 's'}.` };
   }
-  if (emparejados.length >= MAX_EMPAREJADOS) return { ok: false, codigo: 409, error: `Ya hay ${MAX_EMPAREJADOS} equipos emparejados. Revoca alguno en Ajustes.` };
   codigoEmparejar = null; // un solo uso
+  if (emparejados.length >= MAX_EMPAREJADOS) return { ok: false, codigo: 409, error: `Ya hay ${MAX_EMPAREJADOS} equipos emparejados. Quita alguno en la PC.` };
   const id = crypto.randomBytes(6).toString('hex');
   const secreto = crypto.randomBytes(32).toString('hex'); // el token del equipo: 256 bits
-  const base = DIRECTA.equipo ? configEquipo(DIRECTA.equipo).nombre : 'Equipo';
-  const nombre = `${base} (${ip})`;
-  emparejados.push({ id, nombre, hash: crypto.createHash('sha256').update(secreto).digest('hex'), creado: Date.now(), ip, visto: Date.now() });
+  // El nombre lo manda el equipo (su modelo): solo letras, números y poco más, y corto.
+  const nombre = String(modelo || '').replace(/[^\p{L}\p{N} ._()+-]/gu, '').replace(/\s+/g, ' ').trim().slice(0, 40) || 'Celular';
+  emparejados.push({ id, nombre, hash: crypto.createHash('sha256').update(secreto).digest('hex'), creado: Date.now(), ip, visto: Date.now(), serie: '' });
   guardarEmparejados();
-  log(`Emparejar: ${nombre} quedó emparejado (control completo por la red directa)`);
-  avisarEmparejar();
-  return { ok: true, cookie: `${COOKIE_EQUIPO}=${id}.${secreto}; Max-Age=${400 * 86400}; Path=/; HttpOnly; SameSite=Strict` };
+  log(`Wi-Fi: ${nombre} (${ip}) quedó emparejado`);
+  return { ok: true, id, token: secreto, nombre };
+}
+// El equipo emparejado que manda esta cookie (o que viene en id/secreto), o null.
+function equipoDeSecreto(id, secreto) {
+  if (!/^[0-9a-f]{12}$/.test(id || '') || !/^[0-9a-f]{64}$/.test(secreto || '')) return null;
+  const e = emparejados.find((x) => x.id === id);
+  if (!e) return null;
+  const h = crypto.createHash('sha256').update(secreto).digest();
+  return crypto.timingSafeEqual(h, Buffer.from(e.hash, 'hex')) ? e : null;
 }
 function equipoDeCookie(req) {
   const m = /(?:^|;\s*)panel_equipo=([0-9a-f]{12})\.([0-9a-f]{64})(?:;|$)/.exec(req.headers.cookie || '');
-  if (!m) return null;
-  const e = emparejados.find((x) => x.id === m[1]);
-  if (!e) return null;
-  const h = crypto.createHash('sha256').update(m[2]).digest();
-  return crypto.timingSafeEqual(h, Buffer.from(e.hash, 'hex')) ? e : null;
+  return m ? equipoDeSecreto(m[1], m[2]) : null;
 }
 function revocarEmparejado(id) {
   const i = emparejados.findIndex((e) => e.id === id);
@@ -2391,47 +2427,49 @@ function revocarEmparejado(id) {
   // Lo que tenga abierto (el flujo en vivo, un video…) se corta ya, sin esperar a su siguiente petición.
   for (const s of socketsEmparejados.get(id) || []) s.destroy();
   socketsEmparejados.delete(id);
-  log(`Emparejar: ${e.nombre} revocado; ya no puede entrar por la red directa`);
-  avisarEmparejar();
+  log(`Wi-Fi: ${e.nombre} quitado; ya no puede entrar por Wi-Fi`);
+  return true;
+}
+// La app, cuando va por cable, dice cuál es su emparejamiento: así el servidor sabe que ese
+// equipo de Wi-Fi es el mismo que adb ve con esta serie (su nombre, su perfil y una sola fila
+// en la ventanita). Solo llega por el túnel del cable de un equipo (ver atender).
+function vincularEmparejado(id, secreto, serie) {
+  const e = equipoDeSecreto(id, secreto);
+  if (!e) return false;
+  if (e.serie !== serie) {
+    for (const otro of emparejados) if (otro.serie === serie) otro.serie = '';
+    e.serie = serie;
+    guardarEmparejados();
+    log(`Wi-Fi: ${e.nombre} es ${configEquipo(serie).nombre} (${serie})`);
+  }
   return true;
 }
 
-// Toda petición de la red directa pasa por aquí antes que por atender().
-function atenderDirecta(req, res, hosts) {
+// Toda petición que llega por Wi-Fi pasa por aquí antes que por atender().
+function atenderWifi(req, res, hosts) {
   if (!hosts.has(req.headers.host)) { res.writeHead(421); return res.end(); }
+  // Otra página abierta en el equipo no puede hablarle al panel: solo su propio origen.
+  if (req.headers.origin && req.headers.origin !== `https://${req.headers.host}`) { req.resume(); res.writeHead(403, { Connection: 'close' }); return res.end(); }
   const url = new URL(req.url, 'http://localhost');
   const ip = ipRemota(req.socket);
-  // Sin secretos y sin cookie: es lo que piden las otras vías para saber si esta responde.
-  if (req.method === 'GET' && url.pathname === '/favicon.ico') { res.writeHead(204, { 'Cache-Control': 'max-age=86400' }); return res.end(); }
+  // Sin secretos y sin cookie: es lo que pide la app para saber si esta vía responde.
+  if (req.method === 'GET' && url.pathname === '/favicon.ico') { res.writeHead(204, { 'Cache-Control': 'no-store' }); return res.end(); }
+  const responder = (codigo, datos) => { res.writeHead(codigo, { 'Content-Type': 'application/json', 'Cache-Control': 'no-store', Connection: 'close' }); res.end(JSON.stringify(datos)); };
   if (req.method === 'POST' && url.pathname === '/api/emparejar') {
-    const responder = (codigo, datos, extra) => { res.writeHead(codigo, { 'Content-Type': 'application/json', 'Cache-Control': 'no-store', ...extra }); res.end(JSON.stringify(datos)); };
     // Exigir JSON obliga al navegador a un preflight (que aquí nadie contesta) si otra página intenta este POST.
     if (!/^application\/json\b/i.test(req.headers['content-type'] || '')) { req.resume(); return responder(415, { ok: false, error: 'Petición inválida' }); }
-    leerCuerpo(req, 256).then((buf) => {
-      let valor;
-      try { valor = JSON.parse(buf.toString()).codigo; } catch { return responder(400, { ok: false, error: 'Petición inválida' }); }
-      if (typeof valor !== 'string' || !/^\d{6}$/.test(valor)) return responder(400, { ok: false, error: 'El código son 6 dígitos.' });
-      const r = intentarEmparejar(valor, ip);
-      if (r.ok) return responder(200, { ok: true }, { 'Set-Cookie': r.cookie });
+    leerCuerpo(req, 512).then((buf) => {
+      let d;
+      try { d = JSON.parse(buf.toString()); } catch { return responder(400, { ok: false, error: 'Petición inválida' }); }
+      if (!d || typeof d.codigo !== 'string' || !/^(\d{6}|[A-Za-z0-9_-]{22})$/.test(d.codigo)) return responder(400, { ok: false, error: 'El código son 6 dígitos.' });
+      const r = intentarEmparejar(d.codigo, ip, typeof d.nombre === 'string' ? d.nombre : '');
+      if (r.ok) return responder(200, r);
       responder(r.codigo, { ok: false, error: r.error, anulado: r.anulado === true });
     }, () => responder(413, { ok: false, error: 'Demasiado grande' }));
     return;
   }
   const eq = equipoDeCookie(req);
-  if (!eq) {
-    if (req.method === 'GET' && url.pathname === '/') {
-      // Equipo sin emparejar: lo único que ve. Sin token, sin datos de la PC.
-      const otras = viasDePagina(url, { directa: true, equipo: DIRECTA.equipo }).vias.filter((v) => v.id === 'red');
-      res.writeHead(200, {
-        'Content-Type': 'text/html; charset=utf-8', 'Cache-Control': 'no-store',
-        'Content-Security-Policy': "default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; connect-src 'self'",
-        'X-Content-Type-Options': 'nosniff',
-      });
-      return res.end(PAGINA_EMPAREJAR.replace('{{VIAS}}', () => JSON.stringify(otras.map((v) => v.url)).replace(/</g, '\\u003c')));
-    }
-    res.writeHead(403, { 'Cache-Control': 'no-store', Connection: 'close' });
-    return res.end();
-  }
+  if (!eq) { req.resume(); return responder(401, { ok: false, error: 'Este equipo no está emparejado' }); }
   if (Date.now() - eq.visto > 60e3) { eq.visto = Date.now(); eq.ip = ip; emparejadosSucio = true; }
   let abiertos = socketsEmparejados.get(eq.id);
   if (!abiertos) socketsEmparejados.set(eq.id, abiertos = new Set());
@@ -2440,76 +2478,76 @@ function atenderDirecta(req, res, hosts) {
     abiertos.add(s);
     s.once('close', () => abiertos.delete(s));
   }
-  atender(req, res, { directa: true, ip, equipo: DIRECTA.equipo, hosts, token: tokenSesion(eq.id), emparejado: eq });
+  atender(req, res, { wifi: true, ip, equipo: eq.serie || null, nombre: eq.nombre, hosts, token: tokenSesion(eq.id), emparejado: eq });
 }
 
-// ---- Listener y zona Wi-Fi ----
-let escuchaDirecta = null;
-let avisoDirecta = '';
-function avisarDirecta(texto) { if (texto !== avisoDirecta) { avisoDirecta = texto; if (texto) log(texto); } }
-const MASCARA_DIRECTA = 0xffffff00; // solo la /24 de la IP de la PC en esa red
-const enRedDirecta = (socket) => {
-  const ip = ipRemota(socket);
-  return net.isIPv4(ip) && ((aNumero(ip) & MASCARA_DIRECTA) >>> 0) === ((aNumero(DIRECTA.ip) & MASCARA_DIRECTA) >>> 0);
-};
-const pcTieneIpDirecta = () => Object.values(os.networkInterfaces()).some((lista) =>
-  (lista || []).some((i) => i.family === 'IPv4' && !i.internal && i.address === DIRECTA.ip));
-function abrirEscuchaDirecta() {
-  const hosts = new Set([`${DIRECTA.ip}:${DIRECTA.puerto}`]);
-  const s = http.createServer((req, res) => {
-    if (!enRedDirecta(req.socket)) return req.socket.destroy();
-    atenderDirecta(req, res, hosts);
-  });
-  // Antes que nada: una conexión que no viene de esa red se corta sin leerle nada.
-  s.on('connection', (socket) => { if (!enRedDirecta(socket)) socket.destroy(); });
-  s.maxConnections = 48;
-  s.on('error', (e) => {
-    if (escuchaDirecta === s) escuchaDirecta = null;
-    try { s.close(); s.closeAllConnections(); } catch { /* no llegó a abrir */ }
-    avisarDirecta(`Red directa: no pude escuchar en ${DIRECTA.ip}:${DIRECTA.puerto} (${e.code || e.message}); lo reintento`);
-  });
-  s.listen(DIRECTA.puerto, DIRECTA.ip, () => {
-    avisoDirecta = '';
-    const nombre = DIRECTA.equipo ? configEquipo(DIRECTA.equipo).nombre : 'El equipo';
-    log(`Red directa: ${nombre}, conectado al Wi-Fi de la PC, abre el panel en  http://${DIRECTA.ip}:${DIRECTA.puerto}/  (control completo si está emparejado; ${emparejados.length} emparejado${emparejados.length === 1 ? '' : 's'})`);
-    avisarEmparejar();
-  });
-  escuchaDirecta = s;
-}
-// Enciende la Zona con cobertura inalámbrica de Windows (zona-wifi.ps1). Como mucho 5 intentos
-// por arranque (uno cada 30 s): si no se puede, se avisa y el panel sigue; si alguien la
-// enciende después a mano, revisarDirecta abre el listener en cuanto la interfaz tiene la IP.
-const zona = { ocupada: false, intentos: 0, proximo: 0 };
-function encenderZona() {
-  if (zona.ocupada || zona.intentos >= 5 || Date.now() < zona.proximo) return;
-  zona.ocupada = true; zona.intentos++; zona.proximo = Date.now() + 30000;
-  execFile('powershell', ['-NoProfile', '-ExecutionPolicy', 'Bypass', '-File', path.join(RAIZ, 'zona-wifi.ps1'), 'encender'],
-    { windowsHide: true, timeout: 60000 }, (err, out, errTxt) => {
-      zona.ocupada = false;
-      // De la salida solo se muestra la línea "Estado: …" (nombre de la red y clientes; nunca la contraseña).
-      const estado = /^Estado:.*$/m.exec(out || '');
-      if (!err && estado && /Estado:\s*On\b/.test(estado[0])) log(`Red directa: zona Wi-Fi encendida (${estado[0].replace(/\s+/g, ' ').trim()})`);
-      else {
-        const motivo = estado ? estado[0].replace(/\s+/g, ' ').trim() : ((errTxt || (err && err.message) || '').trim().split(/\r?\n/)[0] || 'sin respuesta').slice(0, 160);
-        const ultimo = zona.intentos >= 5;
-        log(`Red directa: no pude encender la zona Wi-Fi (${motivo}). ¿Está encendido el Wi-Fi de la PC en Windows? ${ultimo ? 'Ya no lo reintento: enciéndela a mano (zona-wifi.ps1 encender) y el panel la toma solo.' : 'Lo reintento en 30 s; el panel sigue.'}`);
-      }
-      setTimeout(revisarDirecta, 3000);
-    });
-}
-// Se repite cada 15 s: la interfaz de la zona puede aparecer (o irse) después de arrancar.
-function revisarDirecta() {
-  if (!DIRECTA) return;
-  const hay = pcTieneIpDirecta();
-  if (hay) { if (!escuchaDirecta) abrirEscuchaDirecta(); return; }
-  if (escuchaDirecta) {
-    const s = escuchaDirecta; escuchaDirecta = null;
-    s.close(); s.closeAllConnections();
-    log(`Red directa: esta PC ya no tiene la IP ${DIRECTA.ip} (¿se apagó la zona Wi-Fi?); dejo de escuchar ahí`);
-    avisarEmparejar();
+// ---- Escucha: una por cada IP privada de esta PC ----
+const escuchasWifi = new Map(); // IP de la PC -> { s (servidor HTTPS), mascara }
+let avisoWifi = '';
+function avisarWifi(texto) { if (texto !== avisoWifi) { avisoWifi = texto; if (texto) log(texto); } }
+const esPrivada = (ip) => /^(10\.|192\.168\.|172\.(1[6-9]|2\d|3[01])\.)/.test(ip);
+function redesPrivadasPC() {
+  const redes = new Map(); // IP de la PC -> máscara (número)
+  for (const lista of Object.values(os.networkInterfaces())) {
+    for (const i of lista || []) {
+      if (i.family !== 'IPv4' || i.internal || !esPrivada(i.address) || !net.isIPv4(i.netmask || '')) continue;
+      const mascara = aNumero(i.netmask);
+      if (mascara) redes.set(i.address, mascara);
+    }
   }
-  if (DIRECTA.encenderZona && zona.intentos < 5) encenderZona();
-  else avisarDirecta(`Red directa: esta PC no tiene la IP ${DIRECTA.ip} (zona Wi-Fi apagada); el panel sigue sin ella (lo reviso cada 15 s)`);
+  return redes;
+}
+function abrirEscuchaWifi(ipPC, mascara) {
+  const hosts = new Set([`${ipPC}:${WIFI.puerto}`]);
+  const deLaRed = (socket) => {
+    const ip = ipRemota(socket);
+    return net.isIPv4(ip) && ((aNumero(ip) & mascara) >>> 0) === ((aNumero(ipPC) & mascara) >>> 0);
+  };
+  const { clave, cert } = certificadoWifi();
+  const s = https.createServer({ key: clave, cert, minVersion: 'TLSv1.2' }, (req, res) => {
+    if (!deLaRed(req.socket)) return req.socket.destroy();
+    atenderWifi(req, res, hosts);
+  });
+  // Antes que nada (antes incluso del saludo TLS): una conexión de fuera de esa red se corta.
+  s.on('connection', (socket) => { if (!deLaRed(socket)) socket.destroy(); });
+  s.on('tlsClientError', () => { /* un saludo que no es TLS, o alguien que no acepta el certificado */ });
+  s.maxConnections = 64;
+  s.on('error', (e) => {
+    if ((escuchasWifi.get(ipPC) || {}).s === s) escuchasWifi.delete(ipPC);
+    try { s.close(); s.closeAllConnections(); } catch { /* no llegó a abrir */ }
+    avisarWifi(`Wi-Fi: no pude escuchar en ${ipPC}:${WIFI ? WIFI.puerto : ''} (${e.code || e.message}); lo reintento`);
+  });
+  s.listen(WIFI.puerto, ipPC, () => {
+    avisoWifi = '';
+    log(`Wi-Fi: escuchando en https://${ipPC}:${WIFI.puerto}/ (solo equipos emparejados; ${emparejados.length} emparejado${emparejados.length === 1 ? '' : 's'})`);
+  });
+  escuchasWifi.set(ipPC, { s, mascara });
+}
+function cerrarEscuchaWifi(ipPC) {
+  const e = escuchasWifi.get(ipPC);
+  if (!e) return;
+  escuchasWifi.delete(ipPC);
+  e.s.close(); e.s.closeAllConnections();
+}
+// Se repite cada 15 s (la PC puede cambiar de IP o de red) y al encender o apagar el Wi-Fi.
+function revisarWifi() {
+  const quiero = WIFI ? redesPrivadasPC() : new Map();
+  if (WIFI && WIFI_LOCAL) quiero.set('127.0.0.1', aNumero('255.0.0.0'));
+  for (const [ip, e] of [...escuchasWifi]) {
+    if (quiero.get(ip) === e.mascara) continue;
+    cerrarEscuchaWifi(ip);
+    if (WIFI) log(`Wi-Fi: esta PC ya no tiene la IP ${ip}; dejo de escuchar ahí`);
+  }
+  if (!WIFI) return;
+  for (const [ip, mascara] of quiero) if (!escuchasWifi.has(ip)) abrirEscuchaWifi(ip, mascara);
+  if (!quiero.size) avisarWifi('Wi-Fi: esta PC no tiene una IP de red local; el acceso por Wi-Fi espera (lo reviso cada 15 s)');
+}
+// Encender o apagar desde la ventanita (cambiarAjuste). Apagarlo no desempareja a nadie.
+function ponerWifi(nuevo) {
+  WIFI = nuevo;
+  codigoEmparejar = null;
+  if (WIFI) certificadoWifi();
+  revisarWifi();
 }
 
 function configEquipo(serie) {
@@ -2528,7 +2566,7 @@ function configEquipo(serie) {
 function equipoDePagina(url, red) {
   if (red) {
     const c = red.equipo ? configEquipo(red.equipo) : null;
-    return { serie: red.equipo || '', nombre: c ? c.nombre : '', perfil: (c && c.perfil) || 'auto' };
+    return { serie: red.equipo || '', nombre: c ? c.nombre : red.nombre || '', perfil: (c && c.perfil) || 'auto' };
   }
   const serie = url.searchParams.get('equipo') || '';
   const pedido = url.searchParams.get('perfil');
@@ -2558,23 +2596,21 @@ function urlRedDe(serie) {
   }
   return null;
 }
-const urlDirectaDe = (serie) => (DIRECTA && DIRECTA.equipo === serie && escuchaDirecta && escuchaDirecta.listening
-  ? `http://${DIRECTA.ip}:${DIRECTA.puerto}/` : null);
-// Por dónde llegó esta página ("directa", "red" o "cable") y las OTRAS vías que tiene su equipo,
-// en orden de preferencia: red directa (control), red de casa (solo lectura) y cable (control).
-// La página las ofrece en el indicador de arriba y prefiere la directa. Un equipo sin más vías
+// Por dónde llegó esta página ("wifi", "red" o "cable") y las OTRAS vías que tiene su equipo:
+// red de casa (solo lectura) y cable (control). La página las ofrece en el indicador de arriba.
+// Entre el cable y el Wi-Fi no cambia la página: lo hace la app (prefiere el cable). Con el
+// Wi-Fi encendido, la página por cable también dice por dónde va. Un equipo sin más vías
 // (lo normal) recibe { via: null, vias: [] } y no cambia nada.
 function viasDePagina(url, red) {
-  const actual = red ? (red.directa ? 'directa' : 'red') : 'cable';
+  const actual = red ? (red.wifi ? 'wifi' : 'red') : 'cable';
   const serie = red ? red.equipo || '' : url.searchParams.get('equipo') || '';
   const vias = [];
   if (serie && SERIE.test(serie) && SERIES_RED.has(serie)) {
-    const d = urlDirectaDe(serie), r = urlRedDe(serie);
-    if (d && actual !== 'directa') vias.push({ id: 'directa', url: d, prueba: d + 'favicon.ico', control: true });
+    const r = urlRedDe(serie);
     if (r && actual !== 'red') vias.push({ id: 'red', url: r, prueba: r + 'favicon.ico', control: false });
     if (actual !== 'cable') vias.push({ id: 'cable', url: `http://localhost:${PUERTO}/?equipo=${serie}`, prueba: `http://localhost:${PUERTO}/favicon.ico`, control: true });
   }
-  return { via: red || vias.length ? actual : null, vias };
+  return { via: red || vias.length || WIFI ? actual : null, vias };
 }
 
 // serie -> { serie, cfg, transporte (lo que va en -s: la serie por USB o "ip:5555" por Wi-Fi),
@@ -2806,7 +2842,7 @@ async function revisarEquiposAhora() {
         seriesTcp.set(id, serie);
       }
       // Lo mismo si la IP no estaba en la lista pero la serie es de un equipo de red (p. ej. la
-      // tablet con su IP de la red directa, tras un "adb connect" hecho a mano): no se gestiona.
+      // tablet con otra IP, tras un "adb connect" hecho a mano): no se gestiona.
       if (SERIES_RED.has(serie)) { ids.add(id); tcpDeRed.push({ id, serie }); continue; }
     }
     ids.add(id);
@@ -2967,7 +3003,7 @@ async function pararInternet(eq) {
 // equipos, clima, disco, descanso, abrir al conectar, letras, Discord y, con Claude Code
 // encendido, los permisos y las carpetas ignoradas. Cada cambio se valida con las mismas reglas
 // que al arrancar, se escribe en config.json tocando solo su clave (pc.js, guardarClaves) y se
-// aplica ya, sin reiniciar. Puerto, red, redDirecta, wifi e internetPorCable NO se cambian aquí:
+// aplica ya, sin reiniciar. El Wi-Fi con emparejamiento también se enciende aquí. Puerto, red e internetPorCable NO se cambian aquí:
 // se editan a mano en config.json y piden reiniciar. Nada de esto existe para el celular.
 const errorAjuste = (mensaje, extra) => Object.assign(new Error(mensaje), { codigo: 400 }, extra);
 function guardarConfig(cambios) {
@@ -3046,7 +3082,7 @@ async function cambiarAjuste(clave, valor) {
       if (!esObjeto(valor) || typeof valor.serie !== 'string' || !SERIE.test(valor.serie)) throw errorAjuste('Equipo inválido');
       const serie = valor.serie, todos = { ...(esObjeto(config.equipos) ? config.equipos : {}) };
       if (valor.olvidar === true) {
-        if (SERIES_RED.has(serie)) throw errorAjuste('Ese equipo se usa en "red" o "redDirecta" de config.json: quítalo de ahí primero', { codigo: 409 });
+        if (SERIES_RED.has(serie)) throw errorAjuste('Ese equipo se usa en "red" de config.json: quítalo de ahí primero', { codigo: 409 });
         delete todos[serie];
       } else {
         const nombre = typeof valor.nombre === 'string' ? valor.nombre.trim() : '', perfil = valor.perfil == null ? '' : valor.perfil;
@@ -3087,6 +3123,18 @@ async function cambiarAjuste(clave, valor) {
       guardarConfig({ disco: valor });
       difundir('sistema', leerSistema());
       log(`Ventanita: disco mostrado → ${valor}`);
+      return;
+    }
+    case 'wifi': {
+      // Encender abre el servidor HTTPS en la red de casa; apagar lo cierra (y corta a quien esté).
+      const nuevo = booleano() ? { puerto: puertoWifi } : null;
+      let validado;
+      try { validado = validarWifi(nuevo); if (validado) certificadoWifi(); } catch (e) { throw errorAjuste(e.message); }
+      guardarConfig({ wifi: nuevo || undefined });
+      ponerWifi(validado);
+      // Las páginas por cable muestran (o dejan de mostrar) por dónde van: que se recarguen.
+      for (const c of clientes) if (!c.red && !c.wifi) enviar(c, 'recargar', {});
+      log(`Ventanita: acceso por Wi-Fi → ${valor ? `encendido (puerto ${validado.puerto})` : 'apagado'}`);
       return;
     }
     case 'descansoMinutos':
@@ -3166,11 +3214,12 @@ servidor.on('error', (e) => {
   process.exit(1);
 });
 servidor.listen(PUERTO, '127.0.0.1', () => {
-  log(`Panel listo en http://localhost:${PUERTO} (${RED || DIRECTA ? 'local; además por la red, ver abajo' : 'solo local'})`);
+  log(`Panel listo en http://localhost:${PUERTO} (${RED || WIFI ? 'local; además por la red, ver abajo' : 'solo local'})`);
   revisarRed();
   if (RED) setInterval(revisarRed, 15000);
-  revisarDirecta();
-  if (DIRECTA) setInterval(revisarDirecta, 15000);
+  try { if (WIFI) certificadoWifi(); } catch (e) { log(`Wi-Fi: no pude preparar el certificado (${e.message}); el acceso por Wi-Fi queda apagado`); WIFI = null; }
+  revisarWifi();
+  setInterval(revisarWifi, 15000);
   if (CLAUDE) log(`Sesiones de Claude Code: ${DIRS_CLAUDE.join(', ')}`);
   cargarOutfits();
   pc.iniciar();

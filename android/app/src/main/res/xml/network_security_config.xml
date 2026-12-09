@@ -1,7 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
 <!-- HTTP sin cifrar solo hacia este mismo equipo: el túnel de adb (localhost:8765 -> la PC).
-     Todo lo demás exige HTTPS. Para la fase por Wi-Fi habrá que decidir aquí cómo se permite
-     la dirección de la PC (este archivo no acepta rangos de IP). -->
+     Todo lo demás exige HTTPS: por Wi-Fi la app habla con la PC solo por HTTPS y solo acepta el
+     certificado cuya huella recibió al emparejar (ver Wifi.kt y MainActivity.onReceivedSslError). -->
 <network-security-config>
     <base-config cleartextTrafficPermitted="false" />
     <domain-config cleartextTrafficPermitted="true">

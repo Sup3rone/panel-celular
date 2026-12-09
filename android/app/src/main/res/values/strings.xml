@@ -18,4 +18,37 @@
     <string name="menu_salir">Salir</string>
     <string name="menu_cancelar">Seguir en el panel</string>
     <string name="permiso_encender_ayuda">Activa «Mostrar sobre otras apps» para Panel: así Android deja que se abra sola al encender.</string>
+    <!-- Wi-Fi: emparejar con la PC -->
+    <string name="buscando_ayuda_wifi">Conecta el cable USB a la PC, o entra al mismo Wi-Fi que la PC, y abre el panel (iniciar.cmd). Se reintenta solo.</string>
+    <string name="menu_wifi">Conectar por Wi-Fi…</string>
+    <string name="menu_wifi_si">Wi-Fi: emparejado con la PC…</string>
+    <string name="wifi_titulo">Conectar por Wi-Fi</string>
+    <string name="wifi_titulo_si">Wi-Fi: emparejado con %1$s</string>
+    <string name="wifi_escanear">Escanear el código QR de la PC</string>
+    <string name="wifi_escribir">Escribir código</string>
+    <string name="wifi_olvidar">Olvidar esta PC (quitar el Wi-Fi)</string>
+    <string name="wifi_olvidado">Listo: esta app ya no entra por Wi-Fi. En la PC puedes quitar el equipo de la lista.</string>
+    <string name="wifi_escribir_ayuda">En la PC: ventanita del panel → Equipos → «Emparejar celular por Wi-Fi». Bajo el código QR están la IP, el puerto y el código de 6 dígitos.</string>
+    <string name="wifi_campo_ip">IP de la PC (la muestra la ventanita)</string>
+    <string name="wifi_campo_puerto">Puerto</string>
+    <string name="wifi_campo_codigo">Código de 6 dígitos</string>
+    <string name="wifi_conectar">Conectar</string>
+    <string name="wifi_entendido">Entendido</string>
+    <string name="wifi_datos_malos">Revisa los datos: la IP son cuatro números separados por puntos y el código son 6 dígitos.</string>
+    <string name="wifi_buscando_pc">Buscando la PC…</string>
+    <string name="wifi_sin_pc">No encuentro el panel en %1$s (puerto %2$d). Revisa que este equipo esté en el mismo Wi-Fi que la PC, que en la PC esté encendido «Usar el panel por Wi-Fi» y que su firewall deje entrar por ese puerto.</string>
+    <string name="wifi_huella_titulo">Comprueba la huella</string>
+    <string name="wifi_huella">La PC que contestó tiene esta huella:\n\n%1$s\n\nDebe ser igual a la que muestra la ventanita de la PC, bajo el código. Si no es igual, no sigas: no es tu PC.</string>
+    <string name="wifi_huella_si">Es igual</string>
+    <string name="wifi_huella_no">No es igual</string>
+    <string name="wifi_emparejando">Emparejando con la PC…</string>
+    <string name="wifi_emparejado">Emparejado. Sin cable, el panel entra por Wi-Fi.</string>
+    <string name="wifi_qr_malo">Ese código QR no es el de emparejar del panel.</string>
+    <string name="wifi_otro_certificado">Lo que contesta en la dirección de la PC presentó otro certificado: no es la PC que emparejaste (o su certificado cambió). No se conecta. Si es tu PC, empareja de nuevo.</string>
+    <string name="wifi_quitado">La PC ya no reconoce a este equipo (lo quitaron de su lista). Para volver a entrar por Wi-Fi, empareja de nuevo.</string>
+    <string name="escaner_ayuda">Apunta al código QR de la ventanita de la PC\n(Equipos → «Emparejar celular por Wi-Fi»)</string>
+    <string name="escaner_cancelar">Cancelar</string>
+    <string name="escaner_sin_permiso">Sin permiso de cámara no se puede escanear: escribe el código.</string>
+    <string name="escaner_sin_camara">No pude usar la cámara: escribe el código.</string>
+    <string name="escaner_otro_qr">Ese código QR no es el del panel</string>
 </resources>

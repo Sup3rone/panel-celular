@@ -279,6 +279,10 @@
     display: flex; flex-direction: column; height: var(--alto, 100vh); height: 100dvh; overflow: hidden;
     user-select: none; -webkit-user-select: none; -webkit-tap-highlight-color: transparent;
     padding: env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left);
+    /* En la app Android: el fondo llega bajo el recorte de la cámara y el contenido se aparta
+       lo que diga la app (--app-recorte-*). Sin la app las variables no existen y queda lo de arriba. */
+    padding: max(env(safe-area-inset-top), var(--app-recorte-sup, 0px)) max(env(safe-area-inset-right), var(--app-recorte-der, 0px))
+             max(env(safe-area-inset-bottom), var(--app-recorte-inf, 0px)) max(env(safe-area-inset-left), var(--app-recorte-izq, 0px));
   }
   .num { font-variant-numeric: tabular-nums; }
 
@@ -510,20 +514,13 @@
   .modo-chip.tactil { color: var(--texto); }
   .modo-chip.cable { color: var(--acento); border-color: var(--acento); }
   .modo-chip.ocupado { opacity: .5; }
-  /* Lista de vías del indicador (solo en equipos con red directa / red de casa / cable). */
+  /* Lista de vías del indicador (solo en equipos con red de casa y cable). */
   .vias-menu { position: fixed; top: 58px; right: 10px; z-index: 60; width: 280px; max-width: calc(100vw - 20px); padding: 8px; border: 1px solid var(--borde); border-radius: 14px; background: var(--tarjeta); box-shadow: 0 10px 30px rgba(0, 0, 0, .6); }
   .vias-actual { color: var(--tenue); font-size: calc(13px * var(--e)); padding: 6px 8px 10px; }
   .vias-menu button { display: flex; flex-wrap: wrap; align-items: baseline; gap: 2px 8px; width: 100%; min-height: 52px; margin-top: 6px; padding: 8px 12px; border: 1px solid var(--borde); border-radius: 10px; background: none; color: var(--texto); font-family: inherit; font-size: calc(15px * var(--e)); text-align: left; }
   .vias-menu button span { color: var(--tenue); font-size: calc(13px * var(--e)); }
   .vias-menu button i { flex-basis: 100%; font-style: normal; color: var(--muy-tenue); font-size: calc(12px * var(--e)); }
   .vias-menu button.lista i { color: var(--activo); }
-  /* Ajustes: emparejamiento de la red directa (solo en paneles de 127.0.0.1). */
-  .emp-codigo { font-size: calc(40px * var(--e)); font-weight: 600; letter-spacing: 6px; text-align: center; font-variant-numeric: tabular-nums; margin: 12px 0 2px; }
-  .emp-equipo { display: flex; align-items: center; gap: 10px; padding: 8px 0; border-top: 1px solid var(--borde); }
-  .emp-equipo > div { flex: 1; min-width: 0; }
-  .emp-equipo small { display: block; color: var(--tenue); font-size: calc(12px * var(--e)); }
-  .emp-equipo button { min-height: 44px; padding: 0 14px; }
-  .emp-equipo button.armado { border-color: var(--urgente); color: var(--urgente); }
   .solo-lectura .sl-nota { display: block; margin: 0 0 10px; }
   .solo-lectura .sl-fuera, .solo-lectura #eEditar, .solo-lectura #espChip { display: none !important; }
   .solo-lectura [data-cerrar] { visibility: hidden; }
@@ -875,7 +872,7 @@
   @font-face { font-family: "Panel Tecnica"; src: url("/fuentes/ShareTechMono-Regular.ttf") format("truetype"); font-display: swap; }
   @font-face { font-family: "Panel Redonda"; src: url("/fuentes/VarelaRound-Regular.ttf") format("truetype"); font-display: swap; }
   /* Las cifras grandes pueden llevar su propia letra (Terminal: de píxeles). */
-  .hora, .valor, .w-hora, .tiempo, .w-p-tiempo, .w-c-hoy b, .w-b-nivel, .hdr-cabeza b, .en-ciclo b, .emp-codigo, .respira-cuenta { font-family: var(--fuente-num, inherit); }
+  .hora, .valor, .w-hora, .tiempo, .w-p-tiempo, .w-c-hoy b, .w-b-nivel, .hdr-cabeza b, .en-ciclo b, .respira-cuenta { font-family: var(--fuente-num, inherit); }
   .ajustes .modos { flex-wrap: wrap; }
   .aj-fuente { font-family: var(--fuente); font-stretch: var(--estrecha, normal); }
   .ajustes .modos .aj-fuente { flex: 1 1 28%; }
@@ -949,7 +946,7 @@
   :root[data-tema="terminal"] .anillo text { fill: var(--c, var(--texto)); }
   :root[data-tema="terminal"] .medio > .anillo text { fill: var(--espera); }
   :root[data-tema="terminal"] .alto > .anillo text { fill: var(--alerta); }
-  :root[data-tema="terminal"] :is(.hora, .valor, .w-hora, .tiempo, .w-p-tiempo, .w-c-hoy b, .w-b-nivel, .hdr-cabeza b, .emp-codigo) { font-weight: 400; letter-spacing: .01em; }
+  :root[data-tema="terminal"] :is(.hora, .valor, .w-hora, .tiempo, .w-p-tiempo, .w-c-hoy b, .w-b-nivel, .hdr-cabeza b) { font-weight: 400; letter-spacing: .01em; }
   :root[data-tema="terminal"] :is(.mg-titulo, .musica .t, .w-musica .t, .sesion h3, .w-sesion b) { font-weight: 500; }
   /* El resplandor del fósforo solo en las cifras grandes, y nunca en el perfil ligero. */
   html:not(.ligero)[data-tema="terminal"] :is(.hora, .valor, .w-hora, .tiempo, .w-p-tiempo) { text-shadow: 0 0 8px currentColor; }
@@ -1234,16 +1231,6 @@
         <p class="nota sl-fuera">Los cambios se guardan solos en la PC (preferencias.json).</p>
         <p id="ajEquipo" class="nota oculto"></p>
       </div>
-      <div id="ajEmparejar" class="tarjeta oculto">
-        <h4>Tablet por la red directa (Wi-Fi de la PC)</h4>
-        <div class="aj-fila"><button id="empPedir">Emparejar tablet</button></div>
-        <div id="empCodigo" class="oculto">
-          <div id="empValor" class="emp-codigo"></div>
-          <p id="empVence" class="nota"></p>
-        </div>
-        <p id="empRed" class="nota"></p>
-        <div id="empLista"></div>
-      </div>
       <div class="tarjeta">
         <h4>Botones, equipos, Discord, clima y carpetas</h4>
         <p class="nota">Se cambian en la PC, en la ventanita «Panel del celular» (no desde aquí). Si la cerraste, abre en el navegador de la PC:</p>
@@ -1337,20 +1324,21 @@ if (SOLO_LECTURA) {
     aviso('Solo lectura: este equipo no controla la PC');
   }, true);
 }
-// ---------- Cambio de vía: red directa (control) / red de casa (solo lectura) / cable (control) ----------
-// Solo en un equipo que tiene varias vías (la tablet). La PC manda la URL de cada una de las
-// otras: http://localhost:<puerto>/?equipo=<serie> (el túnel del cable) o http://<IP de la
-// PC>:<puerto>/ (una red). Antes de irse, la página comprueba que esa otra vía responde, para
-// no acabar en una página de error de Chrome. Son hasta tres vías: INICIO.via dice por cuál llegó esta
-// página ("directa" = Wi-Fi propio de la PC, control completo con el equipo emparejado; "red" =
-// red de casa, solo lectura; "cable") e INICIO.vias trae las otras, en orden de preferencia.
-// El indicador de arriba las ofrece; la página prefiere el cable, luego la directa.
+// ---------- Vía de esta página: cable (control) / Wi-Fi (control, sin cámara) / red de casa (solo lectura) ----------
+// INICIO.via dice por cuál llegó esta página: "cable" (el túnel de adb), "wifi" (HTTPS desde la
+// app, con el equipo emparejado; ver el README) o "red" (red de casa, solo lectura). El
+// indicador de arriba lo muestra. Entre el cable y el Wi-Fi la página no cambia sola ni ofrece
+// el cambio: lo hace la app, que prefiere el cable.
+// Aparte, un equipo de la red de casa (la tablet) puede tener dos vías: INICIO.vias trae la
+// otra, http://localhost:<puerto>/?equipo=<serie> (el túnel del cable) o http://<IP de la
+// PC>:<puerto>/ (la red). Antes de irse, la página comprueba que esa otra vía responde, para
+// no acabar en una página de error de Chrome.
 const VIA = INICIO.via || '';
 const VIAS = Array.isArray(INICIO.vias) ? INICIO.vias.filter((v) => v && v.url && v.prueba) : [];
 const POR_CABLE = VIA === 'cable';
-const POR_DIRECTA = VIA === 'directa';
-const NOMBRE_VIA = { directa: 'Red directa', red: 'Red de casa', cable: 'Cable' };
-// Si la persona eligió esta vía a mano (la URL trae via=manual), no se cambia sola a la directa.
+const POR_WIFI = VIA === 'wifi';
+const NOMBRE_VIA = { wifi: 'Wi-Fi', red: 'Red de casa', cable: 'Cable' };
+// Si la persona eligió esta vía a mano (la URL trae via=manual), no se cambia sola a otra.
 const VIA_MANUAL = /[?&]via=manual\b/.test(location.search);
 // ¿Contesta un servidor en esa URL? Es otro origen: "no-cors" no deja leer la respuesta, pero
 // basta con saber que llegó (si no hay nadie, o tarda más de "ms", falla).
@@ -1363,10 +1351,10 @@ function responde(url, ms) {
 let cambiandoVia = false;
 // automatico = regreso a la red porque se perdió el cable: sin avisos si no se puede.
 const urlDeVia = (v, manual) => v.url + (manual ? (v.url.includes('?') ? '&' : '?') + 'via=manual' : '');
-const SIN_VIA = { directa: 'No hay conexión por la red directa. Conecta este equipo al Wi-Fi de la PC y vuelve a intentar.',
+const SIN_VIA = {
   red: 'No hay conexión por la red de casa. Revisa el Wi-Fi y vuelve a intentar.',
   cable: 'No hay conexión por cable. Revisa el cable y vuelve a intentar.' };
-// automatico = cambio que nadie pidió (se perdió esta vía, o apareció la directa): sin avisos.
+// automatico = cambio que nadie pidió (se perdió esta vía, o apareció una mejor): sin avisos.
 async function cambiarVia(v, automatico) {
   if (!v || cambiandoVia) return false;
   cambiandoVia = true;
@@ -1394,17 +1382,19 @@ function abrirVias() {
 }
 {
   const chip = $('#modoChip');
-  if (SOLO_LECTURA || POR_CABLE || POR_DIRECTA) {
-    chip.textContent = POR_CABLE ? 'Por cable' : POR_DIRECTA ? 'Red directa' : 'Solo lectura';
+  if (SOLO_LECTURA || POR_CABLE || POR_WIFI) {
+    chip.textContent = POR_CABLE ? 'Por cable' : POR_WIFI ? 'Wi-Fi' : 'Solo lectura';
     chip.classList.add('ver');
-    chip.classList.toggle('cable', POR_CABLE || POR_DIRECTA);
+    chip.classList.toggle('cable', POR_CABLE || POR_WIFI);
     chip.classList.toggle('tactil', VIAS.length > 0);
     const otras = VIAS.map((v) => NOMBRE_VIA[v.id]).join(' o ').toLowerCase();
-    chip.setAttribute('aria-label', (POR_CABLE ? 'Por cable, con control de la PC.' : POR_DIRECTA ? 'Por la red directa de la PC, con control completo.' : 'Solo lectura, por la red de casa.')
+    chip.setAttribute('aria-label', (POR_CABLE ? 'Por cable, con control de la PC.' : POR_WIFI ? 'Por Wi-Fi, con control de la PC; la cámara va solo por cable.' : 'Solo lectura, por la red de casa.')
       + (VIAS.length ? ` Toca para cambiar a ${otras}` : ''));
     chip.onclick = (e) => {
       e.stopPropagation();
-      if (!VIAS.length) aviso(SOLO_LECTURA ? 'Solo lectura: este equipo no controla la PC' : 'Este equipo no tiene otra vía configurada');
+      if (!VIAS.length) aviso(SOLO_LECTURA ? 'Solo lectura: este equipo no controla la PC'
+        : POR_WIFI ? 'Por Wi-Fi: todo funciona menos la cámara. Con el cable conectado, la app vuelve sola al cable.'
+        : window.PanelApp ? 'Por cable. Sin cable, la app usa el Wi-Fi si este equipo está emparejado.' : 'Este equipo no tiene otra vía configurada', 5000);
       else if (VIAS.length === 1) cambiarVia(VIAS[0], false);
       else abrirVias();
     };
@@ -1417,12 +1407,11 @@ function abrirVias() {
     document.addEventListener('click', (e) => { if (!e.target.closest || !e.target.closest('#viasMenu')) $('#viasMenu').classList.add('oculto'); });
   }
 }
-// Preferencia: cable > red directa > red de casa. Una página que llegó por una vía de menor
-// preferencia se pasa sola a la mejor que responda (al cargar y luego cada 30 s), salvo que la
-// persona haya elegido esta vía a mano (via=manual). Por cable no se cambia sola a nada mientras
-// funcione. Si el equipo no está emparejado, en la directa verá la pantalla de emparejar.
+// Preferencia: cable > red de casa. Una página que llegó por la red se pasa sola al cable si
+// responde (al cargar y luego cada 30 s), salvo que la persona haya elegido esta vía a mano
+// (via=manual). Por cable no se cambia sola a nada mientras funcione.
 {
-  const ORDEN = ['cable', 'directa', 'red'];
+  const ORDEN = ['cable', 'red'];
   const mejores = VIAS.filter((v) => ORDEN.indexOf(v.id) >= 0 && ORDEN.indexOf(v.id) < ORDEN.indexOf(VIA))
     .sort((a, b) => ORDEN.indexOf(a.id) - ORDEN.indexOf(b.id));
   if (mejores.length && !VIA_MANUAL) {
@@ -1438,16 +1427,14 @@ function abrirVias() {
 // ~8 s, lo normal es que el cable se haya soltado; se vuelve a la red para no quedarse en "PC
 // desconectada". Si el propio cable sí responde (el servidor se reinició), no se cambia nada:
 // la página se recarga sola como siempre. Si la red tampoco responde, se sigue intentando.
-// Con la red directa pasa igual en los dos sentidos: por cable se vuelve a la directa (o, si no
-// responde, a la red de casa); por la directa, si se cae (se apagó la zona Wi-Fi), a la red de
-// casa. Cuando el cable vuelve, la preferencia de arriba regresa la página al cable.
+// Cuando el cable vuelve, la preferencia de arriba regresa la página al cable.
 let caidaDesde = 0;
 const VIAS_AUTO = VIAS.filter((v) => v.id !== 'cable');
 function conexionCable(ok) {
-  if (!(POR_CABLE || POR_DIRECTA) || !VIAS_AUTO.length) return;
+  if (!POR_CABLE || !VIAS_AUTO.length) return;
   if (ok) caidaDesde = 0; else if (!caidaDesde) caidaDesde = Date.now();
 }
-if ((POR_CABLE || POR_DIRECTA) && VIAS_AUTO.length) {
+if (POR_CABLE && VIAS_AUTO.length) {
   setInterval(async () => {
     if (!caidaDesde || cambiandoVia || Date.now() - caidaDesde < 8000) return;
     if (await responde(location.origin + '/favicon.ico', 2000)) return;
@@ -1460,7 +1447,7 @@ if ((POR_CABLE || POR_DIRECTA) && VIAS_AUTO.length) {
 // Batería sin adb: por la red no hay cable, así que la PC no puede leerla. Si este Chrome deja
 // (navigator.getBattery; no da temperatura), la página usa la suya. Si no, no se muestra.
 let bateriaLocal = null;
-if (VIA === 'red' || VIA === 'directa') {
+if (VIA === 'red' || VIA === 'wifi') {
   try {
     navigator.getBattery().then((b) => {
       const leer = () => {
@@ -1524,10 +1511,7 @@ function marcarPestana() {
 }
 function construirPestanas() {
   const actual = document.body.dataset.pagina || leerLocal('paginaId') || '';
-  // Por la red directa la página va por HTTP a una IP: Chrome no da la cámara ahí (solo en
-  // localhost o HTTPS), así que la pestaña Cámara no se muestra.
-  const sinCamara = POR_DIRECTA && !(navigator.mediaDevices && navigator.mediaDevices.getUserMedia);
-  const orden = [...prefs.pestanas.filter((p) => p.visible && !(SOLO_LECTURA && PAGINAS_SIN_RED.includes(p.id)) && !(sinCamara && p.id === 'camara')).map((p) => p.id), 'ajustes'];
+  const orden = [...prefs.pestanas.filter((p) => p.visible && !(SOLO_LECTURA && PAGINAS_SIN_RED.includes(p.id))).map((p) => p.id), 'ajustes'];
   const nuevas = orden.map((id) => todasPaginas.find((p) => p.dataset.id === id)).filter(Boolean);
   for (const p of todasPaginas) p.classList.toggle('oculto', !nuevas.includes(p));
   // Solo mueve las páginas si el orden cambió (mover un <video> lo pausa).
@@ -1676,7 +1660,7 @@ function pintarSistema(s) {
       : s.bateriaCel;
   }
   // Por la red: la de adb si hay cable para este equipo; si no, la que da el propio Chrome.
-  s.bateriaCel = (VIA === 'red' || VIA === 'directa') ? s.bateriaAdb || bateriaLocal || null : s.bateriaAdb || null;
+  s.bateriaCel = (VIA === 'red' || VIA === 'wifi') ? s.bateriaAdb || bateriaLocal || null : s.bateriaAdb || null;
   ultimoSistema = s;
   metrica('cpu', s.cpu.uso, `${s.cpu.nucleos} hilos`);
   metrica('ram', s.ram.usada / s.ram.total * 100, `${gb(s.ram.usada)} de ${gb(s.ram.total)} GB`);
@@ -2219,6 +2203,13 @@ async function bucleCamara() {
   }
 }
 
+// Por Wi-Fi la cámara no se usa (la webcam para la PC va solo por cable): la pestaña sigue ahí,
+// con sus botones apagados y la nota, para que se sepa por qué. El servidor tampoco la acepta.
+if (POR_WIFI) {
+  for (const b of document.querySelectorAll('#camEncender, #camCambiar, #camCalidad button')) { b.disabled = true; b.title = 'Solo por cable'; }
+  $('#camApagada').textContent = 'Cámara: solo por cable';
+  $('.cam-ayuda').innerHTML = '<b>Solo por cable.</b><br>Por Wi-Fi la cámara está desactivada: conecta el cable USB para usar el celular como webcam de la PC.';
+}
 $('#camEncender').onclick = () => (cam.activa ? cerrarCamara() : abrirCamara());
 $('#camCambiar').onclick = () => { cam.frente = !cam.frente; if (cam.activa) abrirCamara(); };
 $('#camCalidad').addEventListener('click', (e) => {
@@ -2499,7 +2490,6 @@ function conectar() {
     navigator.vibrate?.([250, 100, 250, 100, 400]);
     tonos([[0, 988, 0.15, 0.35], [0.2, 988, 0.15, 0.35], [0.4, 1319, 0.3, 0.35]]);
   });
-  es.addEventListener('emparejar', (e) => recibirEmparejar(JSON.parse(e.data)));
   es.addEventListener('permiso-fin', (e) => { pendientes.delete(JSON.parse(e.data).id); pintarPermisos(); });
   es.onopen = () => { estadoConexion(true); salirReposo(); conexionCable(true); };
   es.onerror = () => {
@@ -2829,7 +2819,7 @@ const WIDGETS = {
       if (!canal) {
         const error = d && d.error ? `<small class="dc-error">${esc(d.error)}</small>` : '';
         ponerHTML(lista, `<div class="dc-aviso">${{
-          red: '<span>Discord solo se ve por el cable o la red directa, no por la red de casa</span>',
+          red: '<span>Discord solo se ve por el cable o por Wi-Fi con el equipo emparejado, no por la red de casa</span>',
           apagado: '<span>Discord no está configurado en la PC</span><small>Se configura en la PC: ventanita del panel → Discord</small>',
           cerrado: '<span>Abre Discord en la PC</span>',
           error: '<span>Discord no está disponible</span>' + error,
@@ -3527,13 +3517,13 @@ function pintarAjustes() {
   if (POR_CABLE) {
     $('#ajEquipo').classList.remove('oculto');
     $('#ajEquipo').textContent = (LIGERO ? $('#ajEquipo').textContent + ' ' : '')
-      + `${EQUIPO.nombre || 'Este equipo'} va por cable, con control de la PC; toca «Por cable» arriba para cambiar de vía. Si el cable se suelta, vuelve sola a la red.`;
+      + `${EQUIPO.nombre || 'Este equipo'} va por cable, con control de la PC`
+      + (VIAS.length ? '; toca «Por cable» arriba para cambiar de vía. Si el cable se suelta, vuelve sola a la red.' : '. Sin cable, la app Panel usa el Wi-Fi si este equipo está emparejado (se empareja en la PC: ventanita → Equipos).');
   }
-  if (POR_DIRECTA) {
+  if (POR_WIFI) {
     $('#ajEquipo').classList.remove('oculto');
     $('#ajEquipo').textContent = (LIGERO ? $('#ajEquipo').textContent + ' ' : '')
-      + `${EQUIPO.nombre || 'Este equipo'} va por la red directa (el Wi-Fi de la PC), emparejado y con control completo.`
-      + (VIAS.length ? ' Toca «Red directa» arriba para cambiar de vía.' : '');
+      + `${EQUIPO.nombre || 'Este equipo'} va por Wi-Fi, emparejado y con control de la PC. La cámara funciona solo por cable. Al conectar el cable, la app vuelve sola a él.`;
   }
   if (SOLO_LECTURA) {
     $('#ajEquipo').classList.remove('oculto');
@@ -3605,60 +3595,6 @@ $('#ajPestanas').addEventListener('click', (e) => {
   prefs.pestanas = lista;
   construirPestanas(); pintarAjustes(); guardarPrefs();
 });
-
-// ---------- Emparejamiento de la red directa (solo en un panel de 127.0.0.1) ----------
-// La tablet que entra por el Wi-Fi de la PC pide un código de 6 dígitos; se genera aquí, vale
-// 5 minutos y un solo uso. Abajo, los equipos ya emparejados, con «Revocar» (dos toques).
-let emparejar = null, relojEmparejar = null;
-function pintarEmparejar() {
-  if (!INICIO.emparejar || !emparejar) return;
-  $('#ajEmparejar').classList.remove('oculto');
-  const c = emparejar.codigo && emparejar.codigo.vence > Date.now() ? emparejar.codigo : null;
-  $('#empCodigo').classList.toggle('oculto', !c);
-  $('#empPedir').textContent = c ? 'Generar otro código' : 'Emparejar tablet';
-  clearInterval(relojEmparejar);
-  if (c) {
-    $('#empValor').textContent = `${c.valor.slice(0, 3)} ${c.valor.slice(3)}`;
-    const cuenta = () => {
-      const seg = Math.max(0, Math.round((c.vence - Date.now()) / 1000));
-      $('#empVence').textContent = `Escríbelo en la tablet. Vale ${Math.floor(seg / 60)}:${String(seg % 60).padStart(2, '0')} más y un solo uso`
-        + (c.fallos ? ` · ${c.fallos} de ${c.intentos} intentos fallidos` : '') + '.';
-      if (!seg) pintarEmparejar();
-    };
-    cuenta();
-    relojEmparejar = setInterval(cuenta, 1000);
-  }
-  const r = emparejar.red || {};
-  $('#empRed').textContent = r.escuchando ? `En la tablet: conéctala al Wi-Fi de la PC y abre http://${r.ip}:${r.puerto}/`
-    : 'La zona Wi-Fi de la PC está apagada: la tablet no puede entrar por la red directa.';
-  $('#empLista').innerHTML = (emparejar.equipos || []).map((e) => `<div class="emp-equipo"><div><span>${esc(e.nombre)}</span>
-    <small>Emparejado el ${new Date(e.creado).toLocaleDateString('es-MX', { day: 'numeric', month: 'short', year: 'numeric' })}${e.abierto ? ' · conectado ahora' : ''}</small></div>
-    <button data-revocar="${esc(e.id)}">Revocar</button></div>`).join('') || '<p class="nota">Ningún equipo emparejado.</p>';
-}
-function recibirEmparejar(d) { emparejar = d; pintarEmparejar(); }
-if (INICIO.emparejar) {
-  const pedir = async (ruta, cuerpo) => {
-    try {
-      const r = await fetch(ruta, { method: 'POST', headers: { 'Content-Type': 'application/json', 'X-Panel-Token': TOKEN }, body: JSON.stringify(cuerpo || {}) });
-      const d = await r.json().catch(() => null);
-      if (d && d.equipos) recibirEmparejar(d);
-      if (!r.ok) aviso(`No se pudo (error ${r.status})`);
-    } catch { aviso('Sin conexión con la PC'); }
-  };
-  $('#empPedir').addEventListener('click', () => pedir('/api/emparejar/codigo'));
-  let armado = null, tArmado = null;
-  $('#empLista').addEventListener('click', (e) => {
-    const b = e.target.closest('[data-revocar]'); if (!b) return;
-    if (armado !== b.dataset.revocar) { // primer toque: pide confirmación (3 s)
-      armado = b.dataset.revocar; b.classList.add('armado'); b.textContent = '¿Revocar?';
-      clearTimeout(tArmado);
-      tArmado = setTimeout(() => { armado = null; pintarEmparejar(); }, 3000);
-      return;
-    }
-    clearTimeout(tArmado); armado = null;
-    pedir('/api/emparejados/revocar', { id: b.dataset.revocar });
-  });
-}
 
 function aplicarPrefs() {
   aplicarApariencia();

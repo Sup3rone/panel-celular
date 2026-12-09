@@ -1,11 +1,12 @@
 <?xml version="1.0" encoding="utf-8"?>
 <manifest xmlns:android="http://schemas.android.com/apk/res/android">
 
-    <!-- Solo habla con el servidor del panel (hoy: localhost por el túnel de adb). -->
+    <!-- Solo habla con el servidor del panel: localhost por el túnel de adb o, emparejado, la PC por Wi-Fi (HTTPS). -->
     <uses-permission android:name="android.permission.INTERNET" />
     <!-- navigator.vibrate de la página. -->
     <uses-permission android:name="android.permission.VIBRATE" />
-    <!-- Pestaña Cámara del panel (webcam para la PC); se pide al usarla. -->
+    <!-- Escanear el QR de emparejar por Wi-Fi y la pestaña Cámara del panel (webcam para la PC,
+         solo por cable); se pide al usarla. -->
     <uses-permission android:name="android.permission.CAMERA" />
     <!-- Abrir el panel al encender el equipo. -->
     <uses-permission android:name="android.permission.RECEIVE_BOOT_COMPLETED" />
@@ -49,6 +50,11 @@
                 <category android:name="android.intent.category.LAUNCHER" />
             </intent-filter>
         </activity>
+
+        <!-- Lector del QR de emparejar por Wi-Fi (ver EscanerActivity). Solo la abre la propia app. -->
+        <activity
+            android:name=".EscanerActivity"
+            android:exported="false" />
 
         <!-- Por aquí abre la app el servidor de la PC (adb shell am start -n …/.AbrirDesdePc
              -d http://localhost:<puerto>/?equipo=<serie>). Solo por esta entrada se acepta una

@@ -95,6 +95,11 @@
   footer.preguntando .confirmar { display: flex; }
   #aviso { position: fixed; left: 12px; right: 12px; bottom: 64px; padding: 9px 12px; border-radius: 10px; background: var(--texto); color: var(--fondo); font-size: 13px; opacity: 0; pointer-events: none; transition: opacity .2s; z-index: 5; }
   #aviso.ver { opacity: 1; }
+  /* Emparejar por Wi-Fi: el QR (siempre negro sobre blanco, con su margen) y el código de respaldo. */
+  .qr { display: block; width: 100%; max-width: 300px; height: auto; margin: 10px auto 6px; border-radius: 10px; background: #fff; }
+  .codigo { text-align: center; font-size: 30px; font-weight: 650; letter-spacing: 5px; font-variant-numeric: tabular-nums; user-select: text; }
+  .a-mano { margin: 6px 0 0; font-size: 12.5px; color: var(--tenue); text-align: center; user-select: text; }
+  .a-mano b { color: var(--texto); font-weight: 600; }
   #apagado { display: none; margin: auto; text-align: center; color: var(--tenue); padding: 24px; }
   .sin-panel main, .sin-panel footer, .sin-panel nav { display: none; }
   .sin-panel #apagado { display: block; }
@@ -393,16 +398,65 @@ document.addEventListener('input', function (e) {
 var PERFILES = { '': 'Automático', completo: 'Completo', ligero: 'Ligero' };
 function htmlEquipos() {
   var lista = (estado.ajustes || {}).equipos || [];
-  if (!lista.length) return '<section><h2><span>Equipos</span></h2><p class="ayuda">Todavía no se ha conectado ningún equipo. Cuando conectes un celular por USB aparece aquí para ponerle nombre y elegir su perfil.</p></section>';
-  return lista.map(function (e) {
+  if (!lista.length) return '<section><h2><span>Equipos</span></h2><p class="ayuda">Todavía no se ha conectado ningún equipo. Cuando conectes un celular por USB aparece aquí para ponerle nombre y elegir su perfil.</p></section>' + htmlWifi();
+  return htmlWifi() + lista.map(function (e) {
     return '<section data-equipo="' + esc(e.serie) + '"><h2><span>' + (e.conectado ? '🟢 ' : '🔴 ') + esc(e.muestra) + '</span><small style="text-transform:none;letter-spacing:0;font-weight:400">' + esc(e.serie) + '</small></h2>' +
       '<div class="dos" style="grid-template-columns: 1fr 120px"><div class="campo" data-campo="nombre"><label>Nombre</label><input data-q="nombre" maxlength="40" value="' + esc(e.nombre) + '" placeholder="' + esc(e.muestra) + '"></div>' +
       '<div class="campo" data-campo="perfil"><label>Perfil</label><select data-q="perfil">' + Object.keys(PERFILES).map(function (k) { return '<option value="' + k + '"' + (k === e.perfil ? ' selected' : '') + '>' + PERFILES[k] + '</option>'; }).join('') + '</select></div></div>' +
       '<div class="error"></div>' +
       '<div class="acciones"><button class="acento" data-q-guardar>Guardar</button>' +
-      '<button class="peligro" data-q-olvidar' + (e.guardado && !e.enRed ? '' : ' disabled') + (e.enRed ? ' title="Lo usan «red» o «redDirecta» de config.json"' : !e.guardado ? ' title="No tiene nada guardado"' : '') + '>Olvidar</button></div></section>';
+      '<button class="peligro" data-q-olvidar' + (e.guardado && !e.enRed ? '' : ' disabled') + (e.enRed ? ' title="Lo usa «red» de config.json"' : !e.guardado ? ' title="No tiene nada guardado"' : '') + '>Olvidar</button></div></section>';
   }).join('') + '<section><p class="ayuda"><b>Completo</b>: todo. <b>Ligero</b>: para equipos lentos (menos animaciones; el video flotante no se abre solo). <b>Automático</b>: la página decide según el equipo. Al guardar, la página de ese equipo se recarga sola.</p></section>';
 }
+
+// ---------- Wi-Fi con emparejamiento (pestaña Equipos) ----------
+// El QR llega ya calculado del servidor (qr.js): aquí solo se dibuja, con 4 módulos de margen.
+function svgQR(q) {
+  var d = '', m = 4;
+  q.filas.forEach(function (f, y) { for (var x = 0; x < q.n; x++) if (f.charAt(x) === '1') d += 'M' + (x + m) + ' ' + (y + m) + 'h1v1h-1z'; });
+  var lado = q.n + m * 2;
+  return '<svg class="qr" viewBox="0 0 ' + lado + ' ' + lado + '" shape-rendering="crispEdges" role="img" aria-label="Código QR para emparejar"><rect width="' + lado + '" height="' + lado + '" fill="#fff"/><path d="' + d + '" fill="#000"/></svg>';
+}
+function hace(t) {
+  if (!t) return 'nunca';
+  var s = Math.max(0, Math.round((Date.now() - t) / 1000));
+  if (s < 90) return 'hace un momento';
+  if (s < 3600) return 'hace ' + Math.round(s / 60) + ' min';
+  if (s < 86400) return 'hace ' + Math.round(s / 3600) + ' h';
+  return 'el ' + new Date(t).toLocaleDateString('es-MX', { day: 'numeric', month: 'short', year: 'numeric' });
+}
+function restante(vence) {
+  var s = Math.max(0, Math.round((vence - Date.now()) / 1000));
+  return Math.floor(s / 60) + ':' + ('0' + (s % 60)).slice(-2);
+}
+function htmlWifi() {
+  var w = estado.wifi;
+  if (!w) return '';
+  var h = '<section id="sWifi"><h2><span>Por Wi-Fi (app Android)</span></h2>' +
+    '<label class="opcion"><span>Usar el panel por Wi-Fi<small>Para la app «Panel» sin cable, en la red de tu casa. Solo entran los equipos que emparejes aquí. La cámara va solo por cable.</small></span><input type="checkbox" class="interruptor" data-a="wifi"' + (w.activo ? ' checked' : '') + '></label>';
+  if (!w.activo) return h + '</section>';
+  h += '<p class="ayuda" style="margin-top:8px">' + (w.ips.length ? 'Escuchando en ' + w.ips.map(function (ip) { return '<b>' + esc(ip) + ':' + w.puerto + '</b>'; }).join(' y ') + ' (HTTPS).' : 'Esta PC no tiene ahora una IP de red local: no hay por dónde entrar.') + '</p>';
+  var c = w.codigo;
+  if (c) {
+    h += svgQR(c.qr) +
+      '<p class="ayuda" style="text-align:center">En el celular: app Panel → botón <b>Atrás</b> → <b>Conectar por Wi-Fi</b> → escanea este código.</p>' +
+      '<p class="a-mano" style="margin-top:10px">¿No puedes escanear? «Escribir código» y pon:</p>' +
+      '<div class="codigo">' + esc(c.numero.slice(0, 3) + ' ' + c.numero.slice(3)) + '</div>' +
+      '<p class="a-mano">IP <b>' + esc(w.ips.join(' o ')) + '</b> · puerto <b>' + w.puerto + '</b></p>' +
+      '<p class="a-mano">La app te mostrará esta huella; debe ser igual: <b>' + esc(w.huella) + '</b></p>' +
+      '<p class="a-mano">Vale <b id="wCuenta" data-vence="' + c.vence + '">' + restante(c.vence) + '</b> más y un solo uso' + (c.fallos ? ' · ' + c.fallos + ' de ' + c.intentos + ' intentos fallidos' : '') + '.</p>' +
+      '<div class="acciones"><button data-w-emparejar>Generar otro</button><button data-w-cancelar>Cancelar</button></div>';
+  } else {
+    h += '<div class="acciones"><button class="acento" data-w-emparejar' + (w.ips.length && w.equipos.length < w.max ? '' : ' disabled') + '>Emparejar celular por Wi-Fi</button></div>';
+  }
+  h += '<div style="margin-top:10px">' + (w.equipos.length ? w.equipos.map(function (e) {
+    return '<div class="fila boton"><span>' + (e.conectado ? '🟢' : '⚪') + '</span><span class="nombre">' + esc(e.nombre) +
+      '<small>' + esc((e.modelo && e.modelo !== e.nombre ? e.modelo + ' · ' : '') + (e.conectado ? 'conectado ahora' : 'última conexión ' + hace(e.visto))) + '</small></span>' +
+      '<button class="chico peligro" data-w-quitar="' + esc(e.id) + '">Quitar</button></div>';
+  }).join('') : '<p class="ayuda">Ningún equipo emparejado.</p>') + '</div>';
+  return h + '</section>';
+}
+setInterval(function () { var c = $('#wCuenta'); if (c) c.textContent = restante(Number(c.dataset.vence)); }, 1000);
 
 // ---------- Ajustes ----------
 function htmlAjustes() {
@@ -420,7 +474,7 @@ function htmlAjustes() {
     '<label class="opcion"><span>Abrir el panel al conectar<small>Al enchufar el celular, se abre solo en su Chrome.</small></span><input type="checkbox" class="interruptor" data-a="abrirAlConectar"' + (a.abrirAlConectar ? ' checked' : '') + '></label>' +
     '<label class="opcion"><span>Letras de las canciones<small>Se buscan en LRCLIB con el título y el artista.</small></span><input type="checkbox" class="interruptor" data-a="letras"' + (a.letras ? ' checked' : '') + '></label></section>' +
     '<section><h2><span>Sistema</span></h2><label class="opcion"><span>Disco que se muestra<small>El de la pestaña Sistema y el widget Disco.</small></span><select data-a="disco">' + unidades.map(function (u) { return '<option value="' + esc(u) + '"' + (u === a.disco ? ' selected' : '') + '>' + esc(u.replace(/\\$/, '')) + '</option>'; }).join('') + '</select></label></section>' +
-    '<section><p class="ayuda">El puerto y el acceso por red se cambian a mano en <code>config.json</code> (ver el README) y piden reiniciar el panel.</p></section>';
+    '<section><p class="ayuda">El puerto y el acceso por red de solo lectura se cambian a mano en <code>config.json</code> (ver el README) y piden reiniciar el panel.</p></section>';
 }
 
 // ---------- Discord ----------
@@ -456,7 +510,7 @@ function pintar() {
   pintarInicio();
   var a = estado.ajustes || {};
   pintarBotones();
-  pintarSi('pEquipos', a.equipos, htmlEquipos);
+  pintarSi('pEquipos', [a.equipos, estado.wifi, estado.wifi && !estado.wifi.codigo ? Math.floor(Date.now() / 60000) : 0], htmlEquipos);
   pintarSi('pAjustes', [a.clima, a.descansoMinutos, a.abrirAlConectar, a.letras, a.disco, a.unidades], htmlAjustes);
   pintarSi('pDiscord', [a.discord, estado.discord], htmlDiscord);
   pintarSi('pClaude', a.claude, htmlClaude);
@@ -593,6 +647,15 @@ document.addEventListener('click', async function (e) {
         var rq = await pedir('/api/pc/ajuste', { clave: 'equipo', valor: { serie: serie, nombre: sec.querySelector('[data-q="nombre"]').value, perfil: sec.querySelector('[data-q="perfil"]').value } });
         repintarCon(rq, 'pEquipos'); aviso('Guardado. La página de ese equipo se recarga sola.');
       } catch (x) { errorEn(sec, x); }
+    }
+    // ----- Wi-Fi con emparejamiento -----
+    else if ('wEmparejar' in d) { repintarCon(await pedir('/api/pc/wifi/emparejar'), 'pEquipos'); }
+    else if ('wCancelar' in d) { repintarCon(await pedir('/api/pc/wifi/cancelar'), 'pEquipos'); }
+    else if (d.wQuitar) {
+      // Al instante: se borra su emparejamiento y se le corta lo que tenga abierto.
+      if (!confirmado(b, '¿Quitar?')) return;
+      try { repintarCon(await pedir('/api/pc/wifi/quitar', { id: d.wQuitar }), 'pEquipos'); aviso('Equipo quitado: ya no puede entrar por Wi-Fi'); }
+      catch (x) { repintarCon(x.respuesta, 'pEquipos'); throw x; }
     }
     // ----- Clima -----
     else if ('cGuardar' in d) {

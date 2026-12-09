@@ -10,8 +10,13 @@ preferencias.json.corrupto
 .secreto-hook
 discord-secreto.json
 discord-token.json
-zona-wifi.json
 equipos-emparejados.json
+# Certificado TLS propio del acceso por Wi-Fi (lleva la clave privada)
+certificado-wifi.pem
+*.pem
+*.key
+# De versiones anteriores (la zona Wi-Fi de la PC ya no existe)
+zona-wifi.json
 .env
 .env.*
 

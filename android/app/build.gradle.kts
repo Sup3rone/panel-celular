@@ -67,4 +67,9 @@ kotlin {
     jvmToolchain(17)
 }
 
-// Sin dependencias: solo el SDK de Android y la biblioteca estándar de Kotlin.
+// Una sola dependencia: ZXing «core» (Apache 2.0), que lee el código QR de emparejar por Wi-Fi.
+// Es solo cálculo (sin Google Play Services ni permisos). La 3.3.3 es la última que funciona en
+// Android 5 (minSdk 21) sin más ajustes; las 3.4+ piden Android 7.
+dependencies {
+    implementation("com.google.zxing:core:3.3.3")
+}
