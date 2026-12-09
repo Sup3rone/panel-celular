@@ -971,6 +971,13 @@
   html.ligero .chip.busy::before, html.ligero .chip.waiting::before, html.ligero .agente .punto { animation: none; }
   html.ligero .descanso { transition: none; }
 
+  /* ---------- Filtro cálido (solo la tablet MT8163, pedido del usuario 2026-12-08) ---------- */
+  /* Su pantalla es muy brillante y fría: una capa ámbar en "multiply" le quita azul y algo de
+     luz sin aclarar los negros. No recibe toques. La activa el script ("Equipo y perfil"). */
+  #filtroCalido { display: none; }
+  html.filtro-calido #filtroCalido { display: block; position: fixed; left: 0; top: 0; right: 0; bottom: 0;
+    z-index: 2147483647; pointer-events: none; background: rgb(255, 196, 130); mix-blend-mode: multiply; }
+
   /* ---------- Chrome viejo (el último que acepta Android 5 es el 95) ---------- */
   /* Estos bloques solo se aplican donde falta la función; en un Chrome actual no hacen nada. */
   /* Sin color-mix(): los colores derivados de cada tema van ya calculados. */
@@ -1310,6 +1317,21 @@ function equipoDebil() {
 const MOTIVO_LIGERO = EQUIPO.perfil === 'ligero' ? 'así se eligió para este equipo' : EQUIPO.perfil === 'completo' ? '' : equipoDebil();
 const LIGERO = Boolean(MOTIVO_LIGERO);
 document.documentElement.classList.toggle('ligero', LIGERO);
+// Filtro cálido solo en la tablet MT8163 (modelo "1016"; su Chrome 95 lo dice en el user-agent,
+// entre por la vía que entre). "?calido=0|1" lo fuerza para probar en otro equipo.
+const PIDE_CALIDO = new URLSearchParams(location.search).get('calido');
+const FILTRO_CALIDO = PIDE_CALIDO ? PIDE_CALIDO === '1'
+  : EQUIPO.serie === '0123456789ABCDEF' || /Android 5\.1(\.\d+)?; 1016 Build/.test(navigator.userAgent);
+document.documentElement.classList.toggle('filtro-calido', FILTRO_CALIDO);
+function ponerFiltroCalido() {
+  const capa = document.createElement('div');
+  capa.id = 'filtroCalido';
+  document.body.appendChild(capa);
+}
+if (FILTRO_CALIDO) {
+  if (document.body) ponerFiltroCalido();
+  else document.addEventListener('DOMContentLoaded', ponerFiltroCalido);
+}
 // Solo lectura: la página se pidió por la red local (no por el cable). La PC rechaza con 403
 // todo lo que actúe sobre ella; aquí solo se apagan esos controles para que no confundan.
 const SOLO_LECTURA = INICIO.soloLectura === true;
