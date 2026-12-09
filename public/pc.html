@@ -114,6 +114,7 @@
     <section><h2><span>Discord</span></h2><div id="discord" class="fila"></div></section>
     <section><h2><span>Carpetas de fotos</span><button class="chico" data-agregar="fotos">Agregar…</button></h2><div id="fotos"></div></section>
     <section><h2><span>Carpetas de videos</span><button class="chico" data-agregar="video">Agregar…</button></h2><div id="video"></div></section>
+    <section><h2><span>Versión</span></h2><div id="version"></div></section>
   </div>
   <div class="panel" data-panel="botones"><div id="pBotones" class="panel activa"></div></div>
   <div class="panel" data-panel="equipos"><div id="pEquipos" class="panel activa"></div></div>
@@ -197,6 +198,33 @@ function pintarInicio() {
     }).join('') : '<p class="ayuda">' + (tipo === 'fotos' ? 'Sin carpetas. Las fotos salen en el modo descanso del celular.' : 'Sin carpetas. Los videos salen en la pestaña Videos del celular.') + '</p>';
   });
   document.querySelectorAll('[data-agregar]').forEach(function (b) { b.disabled = Boolean(estado.eligiendo); });
+  pintarVersion();
+}
+// Versión instalada y actualización desde GitHub (actualizar.js).
+var firmaVersion = '';
+function pintarVersion() {
+  var a = estado.actualizacion || {}, caja = $('#version');
+  var firma = JSON.stringify(a);
+  if (firma === firmaVersion) return;
+  firmaVersion = firma;
+  var h = '<div class="fila"><span class="nombre">' + (a.version ? 'Versión ' + esc(a.version) : a.desarrollo ? 'Copia de desarrollo (git)' : 'Versión sin número') + '</span>';
+  if (a.desarrollo) {
+    caja.innerHTML = h + '</div><p class="ayuda">Esta copia viene de git: se actualiza con <code>git pull</code>.</p>';
+    return;
+  }
+  if (a.instalando) {
+    caja.innerHTML = h + '</div><p class="ayuda">⏳ ' + esc(a.paso || 'Actualizando…') + '</p>';
+    return;
+  }
+  h += '<button class="chico" data-act-buscar' + (a.buscando ? ' disabled' : '') + '>' + (a.buscando ? 'Buscando…' : 'Buscar actualización') + '</button></div>';
+  if (a.error) h += '<p class="ayuda">⚠️ ' + esc(a.error) + '</p>';
+  else if (a.hay) {
+    h += '<p class="ayuda">🆕 Hay una versión nueva: <b>' + esc(a.ultima) + '</b>. Tus ajustes, Discord y equipos emparejados se conservan; se guarda una copia de la versión actual en <code>respaldos</code>.</p>' +
+      (a.notas ? '<details><summary class="ayuda">Qué trae</summary><p class="ayuda" style="white-space:pre-line">' + esc(a.notas) + '</p></details>' : '') +
+      '<div class="fila"><button class="acento" data-act-instalar>Actualizar a la ' + esc(a.ultima) + '</button></div>';
+  } else if (a.paso) h += '<p class="ayuda">' + esc(a.paso) + '</p>';
+  else if (a.revisado) h += '<p class="ayuda">✅ Tienes la última versión.</p>';
+  caja.innerHTML = h;
 }
 
 // ---------- Pestañas ----------
@@ -582,7 +610,18 @@ document.addEventListener('click', async function (e) {
   var d = b.dataset;
   try {
     if (d.tab) { pestana = d.tab; try { sessionStorage.setItem('pestana', pestana); } catch (x) { /* sin almacenamiento */ } pintarPestanas(); $('main').scrollTop = 0; }
-    else if (d.agregar) {
+    else if (d.actBuscar !== undefined) {
+      b.disabled = true;
+      var rb = await pedir('/api/pc/actualizar/buscar');
+      recibir(rb);
+    } else if (d.actInstalar !== undefined) {
+      if (!confirmado(b, '¿Actualizar ahora? (el panel se reinicia)')) return;
+      b.disabled = true;
+      aviso('Actualizando… no cierres el panel', 60000);
+      var ri = await pedir('/api/pc/actualizar/instalar');
+      recibir(ri);
+      aviso(ri.reiniciar ? 'Actualizado a la ' + ri.version + '. Reiniciando…' : 'Actualizado a la ' + ri.version + '. Cierra y abre el panel para usarla.', 8000);
+    } else if (d.agregar) {
       b.disabled = true;
       aviso('Elige la carpeta en la ventana de Windows que se abrió', 6000);
       try {

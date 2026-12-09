@@ -147,6 +147,11 @@ jobs:
           if unzip -Z1 "salida/panel-pc-$VERSION.zip" | grep -E '^panel-celular/(android|\.github)/'; then
             echo "::error::El zip de la PC lleva carpetas que no debe"; exit 1
           fi
+          # VERSION dice qué versión es: la ventanita lo usa para «Buscar actualización».
+          mkdir -p extra/panel-celular
+          printf '%s\n' "$VERSION" > extra/panel-celular/VERSION
+          (cd extra && zip -q "../salida/panel-pc-$VERSION.zip" panel-celular/VERSION)
+          test "$(unzip -p "salida/panel-pc-$VERSION.zip" panel-celular/VERSION)" = "$VERSION"
 
       - name: Crear el Release
         env:

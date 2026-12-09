@@ -160,6 +160,23 @@ Lo que se guarda queda en `config.json` (se crea la primera vez). También puede
 el Bloc de notas y pulsar **Reiniciar panel**; `config.ejemplo.json` es la plantilla original
 por si quieres volver a empezar. El puerto y los extras de abajo solo se cambian así, a mano.
 
+## Actualizar a una versión nueva
+
+**Desde la ventanita (lo fácil):** en **Inicio → Versión** pulsa **Buscar actualización** (el
+panel también lo mira solo al arrancar). Si hay una nueva, pulsa **Actualizar** y el panel se
+reinicia ya actualizado. No hace falta cuenta de GitHub.
+
+**A mano:** cierra el panel, descarga el `panel-pc-X.Y.Z.zip` nuevo de la página de versiones
+(Releases) y copia el **contenido** de su carpeta `panel-celular` encima de tu carpeta del panel,
+aceptando **Reemplazar**. Luego abre `iniciar.cmd`.
+
+En los dos casos **se conservan** tus ajustes y datos: `config.json`, `preferencias.json`,
+Discord, los equipos emparejados por Wi-Fi y el certificado nunca vienen en el zip. Desde la
+ventanita, además, se guarda una copia de la versión anterior en `respaldos\`.
+
+**La app del celular** solo cambia si el Release trae una APK nueva: instálala **encima** (sin
+desinstalar la anterior) y sigue emparejada. La mayoría de las novedades son solo de la PC.
+
 ## Extras (apagados; se encienden en `config.json`)
 
 El panel trae funciones que casi nadie necesita y por eso vienen apagadas. Se encienden
