@@ -56,10 +56,17 @@ conectar el cable.
 3. Ábrela una vez. Desde entonces el panel de la PC la usa en lugar de Chrome.
 
 - Si la PC no está, la app dice **«Buscando el panel…»** y entra sola cuando aparece.
-- El botón **Atrás** abre un menú: recargar, abrir al encender el equipo (sí/no) y salir.
+- **Sin cable, por el Wi-Fi de tu casa** (opcional): en la PC, ventanita del panel → **Equipos**
+  → enciende **«Usar el panel por Wi-Fi»** → **Emparejar celular por Wi-Fi**. En el celular,
+  con la app abierta: botón **Atrás** → **Conectar por Wi-Fi…** → **Escanear el código QR de
+  la PC**. Desde ahí la app usa el cable si está puesto y, si no, el Wi-Fi. Por Wi-Fi funciona
+  todo menos la cámara. Para quitar un celular: en la misma tarjeta, **Quitar**. Si el celular
+  dice que no encuentra el panel, revisa que el firewall de la PC deje entrar a `node.exe` por
+  el puerto 8766 desde tu red (detalles en `README.md`, *Por Wi-Fi con emparejamiento*).
+- El botón **Atrás** abre un menú: recargar, conectar por Wi-Fi, abrir al encender el equipo
+  (sí/no) y salir.
 - En equipos muy viejos (Android 5 o 6 sin actualizar) la app avisa que su navegador interno
-  es antiguo y abre el panel en Chrome.
-- Por ahora solo funciona con el cable USB.
+  es antiguo y abre el panel en Chrome (ahí no hay Wi-Fi con emparejamiento: solo cable).
 
 ## La ventanita de la PC
 
@@ -162,7 +169,8 @@ agregando su clave a `config.json` y reiniciando el panel. Están explicadas en 
 | --- | --- |
 | `"claudeCode": true` | Sesiones, avisos y permisos de [Claude Code](https://claude.com/claude-code) en el celular. Con `{ "carpetas": ["~\\.claude", "…"] }` eliges qué carpetas de configuración mira. Además hay que poner los hooks `hook.mjs` y `permiso.mjs` en los ajustes de Claude Code. |
 | `"avatar": { "carpeta": "..\\avatar-harness" }` | El widget del personaje 3D (necesita el proyecto avatar-harness en esa carpeta). |
-| `"red"`, `"redDirecta"` | Abrir el panel en un equipo por la red local (solo lectura) o por el Wi-Fi propio de la PC (emparejado). |
+| `"wifi": { "puerto": 8766 }` | Usar el panel sin cable, por el Wi-Fi de casa, desde la app Android: se enciende en la ventanita (Equipos → «Usar el panel por Wi-Fi») y el celular se empareja escaneando un código QR. No hace falta reiniciar. |
+| `"red"` | Abrir el panel en un equipo por la red local, solo para mirar (solo lectura). |
 | `"internetPorCable": true` | Compartir el internet de la PC con el celular por el cable (necesita la carpeta `gnirehtet`). |
 | `"wifi": true` (dentro de un equipo) | adb por Wi-Fi como respaldo del cable. |
 
@@ -216,6 +224,7 @@ Variables de entorno que entiende `server.js`:
 | `PANEL_SIN_NAVEGADOR=1` | No abre el navegador de la PC en el primer arranque. |
 | `PANEL_SIN_AUXILIAR=1` | No arranca `worker.ps1` (sin teclas, música, procesos ni video flotante). |
 | `PANEL_PRUEBA=1` | Las tres anteriores a la vez. |
+| `PANEL_WIFI_LOCAL=1` | El servidor HTTPS del Wi-Fi escucha también en `127.0.0.1` (para probarlo por el cable: `adb reverse tcp:8766 tcp:8766`). |
 | `PANEL_VENTANA=1` | Abre la ventanita al arrancar (lo pone `iniciar.cmd`; con `node server.js` a secas no se abre). |
 | `PANEL_PRUEBA_CARPETA=<ruta>` | «Agregar…» y «Elegir carpeta…» usan esa carpeta en vez de abrir el selector de Windows. |
 | `PANEL_PRUEBA_ARCHIVO=<ruta>` | Lo mismo para «Elegir archivo…» (destino de un botón). Con `PANEL_PRUEBA=1` nunca se abre un diálogo de Windows. |

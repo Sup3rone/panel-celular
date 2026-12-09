@@ -467,7 +467,7 @@ class MainActivity : Activity() {
 
         override fun onPageFinished(view: WebView, url: String?) {
             // También se llama al terminar de pintar la página de error del WebView.
-            if (!fallo && url != "about:blank") paginaLista()
+            if (!fallo && url != "about:blank") { pasarRecorte(); paginaLista() }
         }
 
         override fun onReceivedError(view: WebView, request: WebResourceRequest, error: WebResourceError) {
@@ -820,9 +820,14 @@ class MainActivity : Activity() {
         }
     }
 
+    /** Recorte de la cámara frontal en px CSS (izq, arriba, der, abajo); lo aplica la página. */
+    private var recorteCss = intArrayOf(0, 0, 0, 0)
+
     /**
-     * El panel ocupa toda la pantalla salvo el recorte de la cámara frontal (queda en negro) y,
-     * en Android 11+, el teclado (para que no tape lo que se escribe).
+     * El panel ocupa TODA la pantalla, también la franja del recorte de la cámara frontal: el
+     * fondo del tema llega hasta el borde y la página solo aparta su contenido de esa franja
+     * (variables CSS --app-recorte-*, ver pasarRecorte). En Android 11+ el teclado sí empuja
+     * la vista para no tapar lo que se escribe.
      */
     private fun ajustarBordes() {
         if (Build.VERSION.SDK_INT < 28) return
@@ -832,14 +837,27 @@ class MainActivity : Activity() {
         findViewById<View>(R.id.raiz).setOnApplyWindowInsetsListener { vista, insets ->
             val recorte = insets.displayCutout
             val teclado = if (Build.VERSION.SDK_INT >= 30) insets.getInsets(WindowInsets.Type.ime()).bottom else 0
-            vista.setPadding(
-                recorte?.safeInsetLeft ?: 0,
-                recorte?.safeInsetTop ?: 0,
-                recorte?.safeInsetRight ?: 0,
-                maxOf(recorte?.safeInsetBottom ?: 0, teclado),
+            vista.setPadding(0, 0, 0, teclado)
+            val d = resources.displayMetrics.density
+            val css = { px: Int? -> Math.round((px ?: 0) / d) }
+            recorteCss = intArrayOf(
+                css(recorte?.safeInsetLeft), css(recorte?.safeInsetTop),
+                css(recorte?.safeInsetRight), css(recorte?.safeInsetBottom),
             )
+            pasarRecorte()
             insets
         }
+    }
+
+    /** Le dice a la página cuánto apartar su contenido del recorte de la cámara. */
+    private fun pasarRecorte() {
+        val (i, a, d, b) = recorteCss.toList()
+        web?.evaluateJavascript(
+            "(function(s){s.setProperty('--app-recorte-izq','${i}px');s.setProperty('--app-recorte-sup','${a}px');" +
+                "s.setProperty('--app-recorte-der','${d}px');s.setProperty('--app-recorte-inf','${b}px');})" +
+                "(document.documentElement.style)",
+            null,
+        )
     }
 
     companion object {

@@ -4,22 +4,13 @@ Convierte el celular (Samsung A25) en un panel de escritorio para la PC, conecta
 Es una alternativa propia a PhoneBox: sin app que instalar, sin ejecutables sin firma y sin red.
 Puede atender varios equipos a la vez (p. ej. el A25 y una tablet vieja con un perfil ligero):
 ver *Varios equipos y perfiles*. Las únicas excepciones a "sin red" son opcionales y están
-apagadas si no se configuran, y las dos son para la tablet, que tiene el puerto USB dañado:
+apagadas si no se configuran:
 
-- **Red directa** (la principal desde el 2026-12-06): la PC crea su propio Wi-Fi («Panel-PC») y
-  la tablet, **emparejada con una clave**, tiene por ahí las mismas funciones que por cable
-  (ver *Tablet por la red directa*).
-- **Red de casa**: la tablet entra por el Wi-Fi de casa **solo para mirar** (ver *Tablet por la
-  red local*).
-
-El indicador de arriba a la derecha en la tablet dice por dónde va y deja cambiar de vía
-(red directa, red de casa o cable).
-
-**Un solo código para todos** (desde el 2026-12-08). Lo básico (cable USB, botones, música,
-sistema, clima, cámara, videos, Discord) funciona sin tocar nada; lo demás son **extras
-apagados** que cada quien enciende en su `config.json` (ver *Extras y cómo se encienden*).
-Este README es la documentación técnica completa; **para instalarlo en otra PC, lee
-[`LEEME.md`](LEEME.md)**.
+- **Wi-Fi con emparejamiento** (`"wifi"`): la app Android «Panel» entra por el Wi-Fi de casa,
+  por HTTPS, **solo si el equipo se emparejó** escaneando un código QR que muestra la PC. Tiene
+  las mismas funciones que por cable, salvo la cámara (ver *Por Wi-Fi con emparejamiento*).
+- **Red de casa, solo lectura** (`"red"`): un equipo de una lista de IP (la tablet) entra por
+  el Wi-Fi de casa **solo para mirar** (ver *Tablet por la red local*).
 
 ## Cómo se usa
 
@@ -47,7 +38,8 @@ nada de Claude Code, no sirve el avatar y no abre nada a la red. Cambiarlas pide
 |---|---|---|
 | `"claudeCode": true` o `{ "carpetas": ["~\\.claude", "…"] }` | Pestaña Claude, widgets *Sesiones de Claude* y *Subagentes*, avisos y permisos desde el celular. `carpetas` son las carpetas de configuración de Claude Code que se miran (`~` = tu carpeta de usuario; por defecto solo `~\.claude`; también se mira la de la variable `CLAUDE_CONFIG_DIR` si está puesta al arrancar). Hacen falta además los hooks (`hook.mjs`, `permiso.mjs`) en el `settings.json` de cada una | No se lee `sessions\` ni `eventos.jsonl`, no se escribe `.secreto-hook`, `/api/permiso` da 404 y la pestaña y los widgets no existen |
 | `"avatar": { "carpeta": "..\\avatar-harness" }` (o `true`) | Widget Avatar. `carpeta` es el proyecto avatar-harness (relativa a la carpeta del panel o completa) | `/avatar/*` da 404, el widget no se ofrece y la página no carga scripts externos (`script-src` sin `'self'`) |
-| `"red"`, `"redDirecta"` | Acceso por la red local (solo lectura) y por el Wi-Fi propio de la PC (emparejado) | Solo escucha en `127.0.0.1` |
+| `"wifi": { "puerto": 8766 }` (se enciende en la ventanita → Equipos) | Entrar por el Wi-Fi de casa desde la app Android, por HTTPS y solo con el equipo emparejado por QR | Solo escucha en `127.0.0.1` |
+| `"red"` | Acceso por la red local, solo lectura, para las IP de una lista | Solo escucha en `127.0.0.1` |
 | `"internetPorCable": true` (general o por equipo) | Compartir internet por el cable con gnirehtet (carpeta `gnirehtet\`) | No se toca la red del celular |
 | `"wifi": true` (por equipo) | adb por Wi-Fi como respaldo del cable | Solo USB |
 
@@ -87,13 +79,14 @@ solo su clave (escritura atómica; el resto del archivo y su formato quedan igua
 | Pestaña | Qué cambia (clave de `config.json`) | Cómo se aplica |
 |---|---|---|
 | **Botones** | `botones`: lista por grupos; **Agregar…**, **Editar**, **Quitar** (dos clics), ▲ ▼ por botón (dentro de su grupo) y por grupo. El editor tiene texto, icono, grupo, tipo (`teclas`, `abrir`, `macro`, `sistema`), color, confirmar y, en «Avanzado», el `id` (vacío = se genera). Para `abrir`: campo de texto y **Elegir archivo…** / **Elegir carpeta…** (diálogo de Windows). Las macros: pasos teclas / escribir / esperar / abrir, hasta 40, con ▲ ▼ ✕ | Se rehace el mapa de botones y sale el evento `config`: la pestaña Control y los widgets se redibujan. Un widget cuyo grupo ya no existe vuelve a «todos». Un error (tecla desconocida, id repetido, espera fuera de rango…) se muestra bajo su campo o su paso y no se guarda nada |
-| **Equipos** | `equipos.<serie>.nombre` y `.perfil` (Completo, Ligero o Automático = sin la clave); **Olvidar** borra su entrada (no se puede si lo usan `red` o `redDirecta`). `internetPorCable` y `wifi` del equipo se conservan | La página de ese equipo recibe `recargar` y se vuelve a cargar con su nombre y perfil nuevos |
+| **Equipos** | `equipos.<serie>.nombre` y `.perfil` (Completo, Ligero o Automático = sin la clave); **Olvidar** borra su entrada (no se puede si lo usa `red`). `internetPorCable` y `wifi` del equipo se conservan. Arriba, **Por Wi-Fi (app Android)**: el interruptor «Usar el panel por Wi-Fi» (`wifi`), **Emparejar celular por Wi-Fi** (QR + código) y la lista de equipos emparejados con **Quitar** (ver *Por Wi-Fi con emparejamiento*) | La página de ese equipo recibe `recargar` y se vuelve a cargar con su nombre y perfil nuevos. El Wi-Fi se abre o se cierra al momento |
 | **Ajustes** | `clima` (ciudad → coordenadas con el geocodificador de Open-Meteo, el mismo de `/configurar`; o coordenadas a mano; vacío = sin clima), `descansoMinutos` (1, 3, 5, 10 o **Nunca = 0**), `abrirAlConectar`, `letras`, `disco` (menú con las unidades de la PC) | Clima: se vuelve a pedir ya. Descanso: evento `config`. Letras: al apagar se quita la letra en pantalla. Disco: en el siguiente dato de `sistema` |
 | **Discord** | `discord.clientId` y el Client Secret (`discord-secreto.json`). El secreto solo se escribe: no vuelve al navegador ni sale en el log. **Guía paso a paso** abre `/configurar` en el navegador. **Quitar Discord** borra la clave, el secreto y el permiso | Se cierra la conexión anterior y se crea otra con los datos nuevos |
 | **Claude** (solo con `claudeCode`) | `permisosDesdeCelular`, `permisosSegundos` (15–120 en el menú; el servidor admite 10–300) e `ignorarCarpetas` | Al momento (`permiso.mjs` lee `config.json` en cada pregunta) |
 
 Lo que **no** está en la ventanita y se edita a mano (y pide reiniciar): `puerto`, `red`,
-`redDirecta`, `wifi`, `internetPorCable`, `claudeCode`, `avatar`, `adb`, `ffmpeg`.
+`wifi.puerto`, `internetPorCable`, el `wifi` de cada equipo (adb por Wi-Fi), `claudeCode`,
+`avatar`, `adb`, `ffmpeg`.
 
 Rutas: `POST /api/pc/ajuste { clave, valor }` y `POST /api/pc/elegir { que: "archivo"|"carpeta" }`
 (la validación y la aplicación están en `server.js`, «Configuración en caliente»). Como todo
@@ -145,9 +138,8 @@ conecta uno después, a cada equipo le hace `adb reverse` y le abre el panel (en
 si la tiene instalada, ver *App Android «Panel»*; si no, en Chrome); todos los comandos
 llevan `adb -s <serie>`. El Escritorio y las preferencias son los mismos para todos.
 
-**Desde el 2026-12-06 la tablet entra por la red**: por la red directa de la PC, emparejada y
-con control completo (`"redDirecta"`, ver *Tablet por la red directa*), o por la red de casa en
-solo lectura (`"red"`, ver *Tablet por la red local*). A un equipo de esas secciones
+**La tablet también entra por la red de casa**, en solo lectura (`"red"`, ver *Tablet por la
+red local*). A un equipo de esa sección
 el panel **no le abre Chrome ni le cambia la página** por adb; si adb lo ve por USB, solo le
 mantiene el túnel (`adb reverse`) y le lee la batería, para que la persona pueda pasarlo al
 modo por cable tocando «Solo lectura» (ver *Cambiar entre red y cable*).
@@ -288,7 +280,7 @@ Qué hace el panel cuando la lista existe:
   Claude Code, música y letra, clima, la lista de botones (nombre e icono) y las preferencias.
   **No** le llegan las peticiones de permiso de Claude Code, ni la cámara, ni el video flotante.
   Un permiso de Claude Code solo se manda al celular si hay un panel **con control** abierto
-  (uno por cable, o la tablet emparejada por la red directa); la tablet por la red de casa no
+  (uno por cable, o uno emparejado por Wi-Fi); la tablet por la red de casa no
   cuenta, así que con ella sola el permiso se pide en la PC sin esperar.
 - La página se sabe en solo lectura: muestra «Solo lectura» arriba, los botones de Control y
   de música salen apagados y no hacen nada (avisan «Solo lectura»), no hay ✕ en Procesos, no
@@ -301,36 +293,31 @@ Qué hace el panel cuando la lista existe:
   (`"equipo"`) y adb lo ve **por USB**, sí le mantiene el túnel y le lee la batería (apartado
   siguiente). Si solo se dio la IP, adb no lo toca.
 
-#### Cambiar de vía: red directa, red de casa o cable (el indicador de arriba)
+#### Cambiar de vía: red de casa o cable (el indicador de arriba)
 
-La tablet tiene hasta tres vías. **El indicador de arriba a la derecha** dice por cuál llegó la
-página y es un botón para cambiar:
+La tablet tiene dos vías. **El indicador de arriba a la derecha** dice por cuál llegó la página
+y es un botón para cambiar:
 
 | Indicador | Qué significa | Qué puede hacer |
 |---|---|---|
-| **Red directa** (con color) | Llegó por el Wi-Fi de la PC (`http://<IP-zona>:8765/`), emparejada | Control completo |
 | **Solo lectura** | Llegó por la red de casa (`http://<IP-PC>:8765/`) | Solo mirar |
 | **Por cable** (con color) | Llegó por el túnel del cable (`http://localhost:8765/?equipo=<serie>`) | Control completo |
 
-- **Al tocarlo** sale una lista con las otras vías; cada una dice «control completo» o «solo
-  lectura» y, tras comprobarla (hasta 3 s), «disponible» o «sin respuesta». Tocar una disponible
-  cambia la página a esa vía; si no responde, avisa por qué («No hay conexión por cable. Revisa
-  el cable…») y se queda donde está. Si el equipo solo tiene otra vía (sin `"redDirecta"`), el
-  toque cambia directo, como antes.
-- **Orden de preferencia: cable > red directa > red de casa** (desde 2026-12-06: con la tablet en
-  su plug de corriente el cable es estable, y por cable hay cámara y pantalla siempre encendida).
-  Una página que llegó por una vía peor se pasa **sola** a la mejor que responda (lo comprueba al
-  cargar y cada 30 s); por cable no se va a ningún lado mientras funcione. Si la tablet no está
-  emparejada, en la red directa verá la pantalla de emparejar. Excepción: si la vía se eligió a
-  mano en la lista, se respeta (la dirección lleva `?via=manual`) hasta que se recargue sin eso.
-- **Regreso automático**: estando por cable o por la red directa, si la página pierde al
-  servidor **más de unos 8 s** (el cable se soltó, se apagó la zona Wi-Fi), prueba las otras
-  redes en orden —red directa, red de casa— y se va a la primera que responda, para no quedarse
-  en «PC desconectada». Un corte más corto no cambia nada. Si ninguna responde, se queda donde
-  está y lo sigue intentando cada 2 s; si lo que pasó fue que se reinició el panel (su vía sí
+(El indicador **Wi-Fi** es otra cosa: la app Android emparejada; ver *Por Wi-Fi con
+emparejamiento*. Entre cable y Wi-Fi cambia la app, no la página.)
+
+- **Al tocarlo** la página comprueba la otra vía (hasta 3 s) y, si responde, cambia a ella; si
+  no, avisa por qué («No hay conexión por cable. Revisa el cable…») y se queda donde está.
+- **Orden de preferencia: cable > red de casa** (con la tablet en su plug de corriente el cable
+  es estable, y por cable hay cámara y pantalla siempre encendida). Una página que llegó por la
+  red se pasa **sola** al cable si responde (lo comprueba al cargar y cada 30 s); por cable no
+  se va a ningún lado mientras funcione. Excepción: si la vía se eligió a mano, se respeta (la
+  dirección lleva `?via=manual`) hasta que se recargue sin eso.
+- **Regreso automático**: estando por cable, si la página pierde al servidor **más de unos
+  8 s** (el cable se soltó), prueba la red de casa y se va a ella si responde, para no quedarse
+  en «PC desconectada». Un corte más corto no cambia nada. Si no responde, se queda donde está
+  y lo sigue intentando cada 2 s; si lo que pasó fue que se reinició el panel (su vía sí
   responde), se recarga como siempre. Cuando el cable vuelve, la preferencia la regresa al cable.
-  (En la práctica la tablet está en un solo Wi-Fi a la vez: conectada a «Panel-PC» la red de
-  casa sale «sin respuesta», y al revés.)
 - **Cómo detecta la página si otra vía responde**: pide su `/favicon.ico` (p. ej.
   `http://localhost:8765/favicon.ico`; en la tablet, `localhost:8765` solo existe si el túnel
   `adb reverse` está puesto) con un `fetch` `no-cors` y 3 s de límite. Es una petición a otro
@@ -345,11 +332,11 @@ página y es un botón para cambiar:
   No le abre Chrome ni le cambia la página: eso lo decide quien toca el indicador.
 - La dirección de red que usa «Por cable» **no está escrita fija**: la PC se la pasa a la página
   al servirla (la IP que tiene en la red de la tablet y el puerto de `"red"`).
-- Solo aplica a equipos que estén en `"red"` con su `"equipo"` o que sean el `"equipo"` de
-  `"redDirecta"`. **El A25 no cambia**: no tiene indicador, ni regreso automático.
+- Solo aplica a equipos que estén en `"red"` con su `"equipo"`. **El A25 no cambia de vía desde
+  la página** (con el Wi-Fi encendido solo muestra por dónde va: «Por cable» o «Wi-Fi»).
 - Por cable la tablet sí muestra su batería arriba, puede contestar permisos de Claude Code,
   pulsar botones y cambiar Ajustes. Sigue con el perfil ligero.
-- **Batería por la red** (directa o de casa): sin cable la PC no puede leerla por adb, así que
+- **Batería por la red** (la de casa, o la app por Wi-Fi): sin cable la PC no puede leerla por adb, así que
   la página usa la que da el propio Chrome (`navigator.getBattery()`; en Chrome 95 funciona
   también en una página HTTP): nivel y si carga, **sin temperatura**. Si el cable está puesto y
   adb la lee, se muestra esa (con temperatura). En un navegador sin `getBattery` no sale nada.
@@ -388,121 +375,113 @@ Cosas que hay que saber:
 - Si `"red"` está mal escrita (una IP inválida, una clave desconocida, un `equipo` que no está
   en `"equipos"`), el servidor no arranca y dice qué está mal.
 
-### Tablet por la red directa, control completo (`"redDirecta"`)
+### Por Wi-Fi con emparejamiento (`"wifi"`)
 
-**Opcional y cerrado por defecto.** La PC crea su propia red Wi-Fi (la *Zona con cobertura
-inalámbrica* de Windows), la tablet se conecta a ella y, **una vez emparejada**, tiene las
-mismas funciones que por cable: botones y macros, música, cerrar programas, permisos de Claude
-Code, Ajustes y Escritorio, videos, fotos del modo descanso, video flotante y VLC. Es la vía
-principal de la tablet, porque su cable se corta cada pocos segundos.
+Para usar el panel **sin cable** desde la app Android «Panel», en el Wi-Fi de casa, con las
+mismas funciones que por cable **menos la cámara** (la webcam para la PC va solo por cable; su
+pestaña sigue ahí con los botones apagados y la nota «Solo por cable»). Apagado por defecto.
+Sustituye a la antigua «red directa» (la zona Wi-Fi propia de la PC, `"redDirecta"` y
+`zona-wifi.ps1`), que ya no existe: si `config.json` aún trae `"redDirecta"`, se ignora y el
+panel lo dice al arrancar.
 
 ```json
-"redDirecta": { "ip": "<IP-zona>", "equipo": "0123456789ABCDEF", "encenderZona": false }
+"wifi": { "puerto": 8766 }
 ```
 
-| Clave | Qué hace |
-|---|---|
-| `ip` | La IP de **esta PC** en esa red (Windows usa siempre la misma para su zona: la que termina en `.137.1`; se ve con `ipconfig`. En este documento, `<IP-zona>`). El panel abre un punto de escucha **solo en esa IP** (nunca `0.0.0.0`) y solo mientras la interfaz la tiene |
-| `equipo` | Opcional: una serie de `"equipos"`; de ahí salen el nombre y el perfil de la página (la tablet → `ligero`, sin avatar) |
-| `encenderZona` | `true`: al arrancar, el panel enciende la zona Wi-Fi si todavía no está. **Hoy en `false`** (2026-12-06, a pedido del usuario): la zona se enciende a mano |
-| `puerto` | Opcional; si falta, el mismo del panel (8765) |
+No hace falta escribirlo: **ventanita → Equipos → «Usar el panel por Wi-Fi»** lo pone y lo
+quita, sin reiniciar. (A mano solo hace falta para cambiar el puerto.)
 
-#### La zona Wi-Fi («Panel-PC»)
+**Qué abre**: un servidor **HTTPS** en cada IP privada que tenga la PC (`192.168.x`, `10.x`,
+`172.16–31.x`; nunca `0.0.0.0` ni una IP pública o de VPN), en ese puerto. Solo acepta
+conexiones de la misma subred. Lo revisa cada 15 s, por si la PC cambia de IP. El certificado
+es **propio y autofirmado**: lo crea el panel la primera vez (`certificado.js`, solo con el
+módulo `crypto` de Node: clave ECDSA P-256, válido 20 años) y lo guarda, con su clave privada,
+en `certificado-wifi.pem` (git lo ignora; no lo compartas).
 
-- Red **«Panel-PC»**, WPA2, 2.4 GHz. La PC es `<IP-zona>` (interfaz «Conexión de área
-  local* 2») y reparte IP `<red-zona>.x` por DHCP. Comparte el internet del cable Ethernet, así
-  que la tablet sigue teniendo internet conectada ahí.
-- El nombre y la **contraseña** están en `zona-wifi.json` (junto a `server.js`; lo crea el
-  script con una contraseña al azar la primera vez). Para verla, abre ese archivo en la PC, o
-  *Configuración → Red e Internet → Zona con cobertura inalámbrica móvil*. El panel nunca la
-  muestra ni la manda a ningún equipo.
-- **El Wi-Fi de la PC tiene que estar encendido en Windows** (no en modo avión): sin él no hay
-  zona.
-- A mano (PowerShell, en la carpeta del panel):
+#### Emparejar un celular
 
-  ```powershell
-  powershell -NoProfile -ExecutionPolicy Bypass -File zona-wifi.ps1 encender
-  powershell -NoProfile -ExecutionPolicy Bypass -File zona-wifi.ps1 apagar
-  powershell -NoProfile -ExecutionPolicy Bypass -File zona-wifi.ps1 estado    # «Estado: On  Red: Panel-PC  Clientes: 1/8»
-  ```
+1. **En la PC**: ventanita → **Equipos** → **Emparejar celular por Wi-Fi**. Sale un **código
+   QR** y, debajo, un **código de 6 dígitos**, la **IP** y el **puerto** de la PC y la **huella**
+   corta del certificado. Vale **3 minutos**, **un solo uso** y se anula a los **5 intentos**
+   fallidos. «Generar otro» lo cambia; «Cancelar» lo quita.
+2. **En el celular** (en el mismo Wi-Fi que la PC), en la app Panel: botón **Atrás** →
+   **Conectar por Wi-Fi…** → **Escanear el código QR de la PC**. La primera vez pide permiso de
+   cámara. Apunta al QR y listo: «Emparejado».
+   - **Sin cámara (o si no lee)**: **Escribir código** → la IP, el puerto y los 6 dígitos. La
+     app se conecta, muestra la **huella** del certificado de quien contestó y pregunta si es
+     igual a la de la ventanita. **Compárala**: si no es igual, no es tu PC (toca «No es
+     igual»). Solo al confirmar manda el código.
+3. Desde ahí la app elige sola: **cable si responde, y si no, Wi-Fi**. Lo revisa cada 6 s y
+   cambia sola cuando el cable se va (dos revisiones seguidas sin respuesta) o vuelve. El
+   **indicador de arriba** de la página dice por dónde va: **Por cable** o **Wi-Fi**.
 
-- **Con `"encenderZona": true`** el panel ejecuta `zona-wifi.ps1 encender` al arrancar si la PC
-  todavía no tiene la IP `<IP-zona>` (si ya está encendida no la toca, para no tirar a los
-  equipos conectados). Si falla, lo dice en su ventana («Red directa: no pude encender la zona
-  Wi-Fi (…). ¿Está encendido el Wi-Fi de la PC en Windows?») y **sigue funcionando**; lo
-  reintenta cada 30 s, hasta 5 veces. Después ya no la enciende, pero cada 15 s revisa si la IP
-  apareció (porque la encendiste a mano) y entonces abre el punto de escucha. Si la zona se
-  apaga con el panel abierto, deja de escuchar ahí y lo dice. Cerrar el panel **no** apaga la
-  zona: para eso, `zona-wifi.ps1 apagar`. (Si la apagas a mano con el panel recién arrancado y
-  `encenderZona` puesto, puede volver a encenderla mientras le queden intentos.)
-- Windows apaga la zona sola si pasa un rato sin equipos conectados (ahorro de energía de la
-  zona, en la misma pantalla de Configuración). Si la tablet no ve «Panel-PC», enciéndela otra
-  vez o reinicia el panel.
-- **En la tablet** (una sola vez): *Ajustes → Wi-Fi → «Panel-PC»* y la contraseña. Luego abre
-  en Chrome `http://<IP-zona>:8765/` y, ya emparejada, **⋮ → Agregar a la pantalla
-  principal** para dejar un icono. Conectada a «Panel-PC» la tablet ya no está en la red de casa.
-- Al arrancar, la ventana del panel dice: `Red directa: Tablet, conectado al Wi-Fi de la PC,
-  abre el panel en  http://<IP-zona>:8765/  (control completo si está emparejado; 1 emparejado)`.
+El QR lleva: la(s) IP de la PC, el puerto, una clave de un solo uso (128 bits) y la huella
+SHA-256 del certificado: `panelcelular:1?h=<ip>[,<ip>]&p=<puerto>&c=<clave>&f=<huella>`. Lo
+genera el propio panel (`qr.js`, sin dependencias) y la ventanita solo lo dibuja. **No es un
+secreto duradero** (caduca a los 3 minutos o al usarse), pero mientras vale es la llave para
+emparejar: no lo enseñes ni lo mandes por foto.
 
-#### Emparejar la tablet (clave de un solo uso)
+Al emparejar, la app recibe un **token de equipo** (256 bits) y guarda con él la huella del
+certificado. La PC guarda solo el **SHA-256** del token, el modelo del equipo, la fecha y su
+última IP, en `equipos-emparejados.json` (máximo 8 equipos). La primera vez que ese equipo va
+por cable con la app, la app le dice a la PC cuál es su emparejamiento (solo por su túnel de
+adb): así la PC sabe que es el mismo equipo y le pone su nombre, su perfil y una sola fila.
 
-1. En la tablet, conectada a «Panel-PC», abre `http://<IP-zona>:8765/`. Un equipo sin
-   emparejar ve **solo** la pantalla «Emparejar este equipo», con un campo para 6 dígitos.
-2. En el **A25** (o en cualquier panel abierto por `localhost`, también el navegador de la PC en
-   `http://localhost:8765/`): **Ajustes → Tablet por la red directa → «Emparejar tablet»**.
-   Aparece el código en grande con su cuenta regresiva; también sale en la ventana del panel
-   (`Emparejar: escribe en la tablet el código  123 456  (vale 5 minutos, un solo uso)`).
-3. Escribe el código en la tablet y toca **Emparejar**. La tablet abre el panel completo y en
-   Ajustes del A25 aparece en la lista («Tablet (<red-zona>.55) · Emparejado el 6 dic 2026»).
+#### Equipos emparejados: lista y Quitar
 
-Reglas del código: lo genera la PC **solo cuando se pide** desde un panel de `localhost` (la
-tablet no puede pedirlo), **vale 5 minutos**, sirve **una vez**, y con **5 intentos fallidos se
-anula** (hay que pedir otro). Pedir otro anula el anterior. Solo hay un código vigente a la vez.
+En la misma tarjeta salen los equipos emparejados con su nombre, si están conectados ahora o
+cuándo fue su última conexión, y **Quitar** (dos clics). Quitar es **inmediato**: se borra su
+token y se le cortan las conexiones abiertas (el flujo en vivo, un video…). Su siguiente
+petición recibe 401 y la app avisa «La PC ya no reconoce a este equipo» y olvida el
+emparejamiento. En la app, **Conectar por Wi-Fi… → Olvidar esta PC** hace lo mismo del lado del
+celular. Para desemparejar a todos de golpe: cierra el panel y borra
+`equipos-emparejados.json`; o borra `certificado-wifi.pem` (certificado nuevo: nadie pasa
+hasta emparejar otra vez).
 
-Qué recibe la tablet al acertar: un **token de equipo** al azar de 256 bits, guardado en una
-cookie `HttpOnly; SameSite=Strict` (el JavaScript de la página no puede leerla) que dura 400
-días. La PC **no guarda el token**: guarda su SHA-256 en `equipos-emparejados.json`, con el
-nombre del equipo, la fecha y la IP desde la que se emparejó. Máximo 8 equipos. Reiniciar el
-panel o la tablet no desempareja; borrar los datos de Chrome en la tablet sí (hay que emparejar
-otra vez, y conviene revocar el registro viejo).
+En **Inicio** de la ventanita, cada equipo dice su vía: **USB**, **Wi-Fi**, *adb por Wi-Fi*
+(el respaldo de adb, que es otra cosa) o *red* (la tablet en solo lectura).
 
-#### Revocar un equipo
+#### Qué existe por Wi-Fi
 
-**Ajustes del A25 → Tablet por la red directa**: cada equipo emparejado tiene **Revocar** (dos
-toques: «Revocar» → «¿Revocar?»). Al instante su token deja de valer, se le cortan las
-conexiones que tuviera abiertas (el flujo en vivo, un video) y vuelve a ver solo la pantalla de
-emparejar. Sin celular a la mano: cierra el panel, borra `equipos-emparejados.json` (o la
-entrada de ese equipo) y vuelve a abrirlo. Para apagar toda la red directa: borra
-`"redDirecta"` de `config.json`, reinicia el panel y apaga la zona (`zona-wifi.ps1 apagar`).
+- **Sin emparejar**: `GET /favicon.ico` (vacío: lo usa la app para saber si la PC responde) y
+  `POST /api/emparejar` (probar un código). **Todo lo demás contesta 401**, sin datos de la PC.
+- **Emparejado**: lo mismo que por cable (botones, música, procesos, permisos de Claude Code,
+  Discord, videos, fotos, video flotante, preferencias…), cada acción con el token de la página
+  **y** el token del equipo. **No existen por Wi-Fi** (403): la cámara (`/api/camara/*`), la
+  página `/camara`, la ventanita (`/pc`, `/api/pc/*`: desde el celular no se puede emparejar
+  a otro, quitar equipos ni tocar la configuración), `/configurar`, el hook de permisos
+  (`/api/permiso`) y `/api/wifi/vincular`.
+- Si `"wifi"` está mal escrito (un puerto inválido o el mismo del panel), el servidor no
+  arranca y dice qué está mal.
 
-#### Qué existe por la red directa
+#### Firewall
 
-- **Sin emparejar**: la pantalla de emparejar (`GET /`), `GET /favicon.ico` (vacío; lo usan las
-  otras vías para saber si esta responde) y `POST /api/emparejar` (probar un código). **Todo lo
-  demás da 403**, sea `GET` o `POST` y aunque se mande cualquier token.
-- **Emparejada**: lo mismo que por `localhost`, y cada ruta sigue pidiendo además su token de
-  página (ver *Seguridad*). Excepciones que **solo existen en `localhost`** aunque el equipo
-  esté emparejado (dan 403): `/camara` (la página de la cámara para la PC), `POST /api/permiso`
-  (el hook de Claude Code), `POST /api/emparejar/codigo` y `POST /api/emparejados/revocar`
-  (pedir códigos y revocar: una tablet emparejada no puede emparejar a otra ni revocar).
-- Se aceptan solo conexiones cuya IP de origen esté en `<red-zona>.0/24`; las demás se cortan
-  sin leerles nada. El `Host` debe ser exactamente `<IP-zona>:8765`.
-- La tablet emparejada **sí cuenta como panel con control**: le llegan las peticiones de
-  permiso de Claude Code y puede contestarlas.
-- **Lo que no funciona por esta vía**: la pestaña **Cámara** (Chrome solo da la cámara en
-  `localhost` o HTTPS; por eso la pestaña no se muestra) y la pantalla que no se apaga
-  (*wake lock*, misma razón). Lo demás es igual que por cable, con el perfil ligero.
-- **adb**: al equipo de `"redDirecta"` el panel no le abre Chrome ni le cambia la página; si lo
-  ve por USB solo le mantiene el túnel y le lee la batería, igual que a un equipo de `"red"`.
-- Si `"redDirecta"` está mal escrita, el servidor no arranca y dice qué está mal.
+El puerto del Wi-Fi (8766) tiene que poder recibir conexiones **desde tu red local**. En esta
+PC el firewall lo maneja **Norton 360**, que ya dejaba pasar a la tablet hacia `node.exe` sin
+reglas; si el celular dice «No encuentro el panel…», revisa en Norton (Seguridad → Firewall →
+Reglas de programa) que `node.exe` no esté bloqueado. Con el **Firewall de Windows**, la regla
+mínima (PowerShell **como administrador**; solo ese puerto, solo la red local, solo el perfil
+Privado):
+
+```powershell
+New-NetFirewallRule -DisplayName "Panel del celular - Wi-Fi" -Direction Inbound -Action Allow -Protocol TCP -LocalPort 8766 -RemoteAddress LocalSubnet -Profile Private -Program "C:\Program Files\nodejs\node.exe"
+```
+
+Para quitarla: `Remove-NetFirewallRule -DisplayName "Panel del celular - Wi-Fi"`.
+
+**Antivirus que revisan HTTPS** (Norton «Web Shield» y parecidos): interceptan las conexiones
+HTTPS que **salen de la propia PC** y las vuelven a firmar con un certificado suyo. No afecta a
+un celular que entra por Wi-Fi (esa conexión llega de fuera), pero sí a cualquier prueba hecha
+*desde la PC* contra `https://<IP-PC>:8766`: verás el certificado del antivirus, no el del
+panel, y su huella no coincidirá con la de la ventanita.
 
 ## App Android «Panel» (opcional)
 
 En `android/` está el código de una app propia para el celular: una sola pantalla que muestra
 el panel **a pantalla completa** (sin la barra de Chrome ni las del sistema), mantiene la
 pantalla encendida y vuelve sola cuando el servidor se reinicia. No es obligatoria: sin ella
-todo sigue en Chrome como siempre. **Hoy solo funciona por cable** (`adb reverse`); la entrada
-por Wi-Fi/QR es una fase posterior.
+todo sigue en Chrome como siempre. Funciona **por cable** (`adb reverse`) y, si emparejas el
+equipo, **por el Wi-Fi de casa** (ver *Por Wi-Fi con emparejamiento*).
 
 - **Instalarla**: baja `panel-celular-<versión>.apk` de la página *Releases* del repositorio y,
   con el celular conectado, `adb -s <serie> install -r panel-celular-<versión>.apk` (o copia la
@@ -517,16 +496,34 @@ por Wi-Fi/QR es una fase posterior.
   responde, el panel aparece solo. Tras 2 minutos sin panel deja que la pantalla se apague con
   su tiempo normal (al volver, el servidor la enciende). Con el panel a la vista y la PC caída,
   la página avisa a la app a los 30 s («PC desconectada») para lo mismo.
-- **Botón Atrás**: no cierra la app; abre un menú con *Recargar el panel*, *Abrir al encender
-  el equipo: sí/no*, *Salir* y, según el equipo, las opciones de abajo.
+- **Botón Atrás**: no cierra la app; abre un menú con *Recargar el panel*, *Conectar por
+  Wi-Fi…*, *Abrir al encender el equipo: sí/no*, *Salir* y, según el equipo, las opciones de abajo.
+- **Conectar por Wi-Fi…**: *Escanear el código QR de la PC*, *Escribir código* y, ya
+  emparejado, *Olvidar esta PC*. El lector de QR es propio: la cámara clásica de Android
+  (`android.hardware.Camera`, la misma API de Android 5 a hoy) y la biblioteca **ZXing «core»
+  3.3.3** (Apache 2.0, solo cálculo; es la última versión que funciona en Android 5 sin más
+  ajustes). **Sin Google Play Services.** La imagen no sale del equipo ni se guarda.
+- **Por Wi-Fi** la app carga `https://<IP de la PC>:<puerto>/` y **solo acepta el certificado
+  cuya huella recibió al emparejar**: lo compara en `onReceivedSslError` (WebView) y en un
+  `TrustManager` propio (sus comprobaciones y el emparejamiento); cualquier otro certificado
+  se rechaza y la app lo dice («presentó otro certificado»). El token del equipo va en una
+  cookie `Secure` de ese origen. Si la PC contesta 401 (lo quitaron de la lista), olvida el
+  emparejamiento y avisa.
+- **Qué vía usa**: el cable si `localhost` responde; si no, el Wi-Fi. Lo revisa cada 6 s con
+  el panel a la vista. Solo para pruebas, la PC puede forzar el Wi-Fi aunque haya cable:
+  `adb shell am start -n net.panelcelular.app/.AbrirDesdePc --es via wifi` (`--es via auto` lo quita).
 - **Cómo la reconoce la página**: el user-agent termina en `PanelApp/<versión>` y existe
   `window.PanelApp` (`version()` y `pantallaEncendida(bool)`). Lo demás del user-agent queda
   igual, así que el perfil automático se decide como en Chrome.
-- **Permisos**: internet (solo para `localhost`: el archivo `network_security_config.xml` no
-  deja HTTP sin cifrar hacia ningún otro sitio), vibrar, cámara (la pide al usar la pestaña
-  Cámara) y arranque al encender. Sin Google Play Services ni bibliotecas de terceros.
+- **Permisos**: internet (HTTP sin cifrar solo hacia `localhost`: `network_security_config.xml`
+  no lo deja hacia ningún otro sitio; a la PC por Wi-Fi va siempre por HTTPS), vibrar, cámara
+  (la pide al escanear el QR o al usar la pestaña Cámara, que solo funciona por cable) y
+  arranque al encender. Sin Google Play Services; la única biblioteca de terceros es ZXing.
 - **Enlaces a otra dirección** (p. ej. un equipo con las dos vías que pasa a «red»): la app
-  solo muestra `localhost`; lo demás lo abre en el navegador del equipo.
+  solo muestra `localhost` y la PC emparejada; lo demás lo abre en el navegador del equipo.
+- **En un equipo con WebView antiguo** (abajo) el panel vive en Chrome y el Wi-Fi con
+  emparejamiento no aplica: Chrome no puede fijar el certificado. Ese equipo sigue por cable o
+  por `"red"`.
 
 ### Arranque automático
 
@@ -811,6 +808,9 @@ El sonido funciona después de tocar la pantalla una vez (regla de Chrome).
 
 ## Cámara como webcam de la PC
 
+**Solo por cable.** Por Wi-Fi la pestaña sale con los botones apagados y la nota «Solo por
+cable», y el servidor no acepta la cámara por ahí.
+
 1. En el celular, pestaña **Cámara** → **Encender** (la primera vez Chrome pide permiso).
 2. En la PC abre `http://localhost:8765/camara`. En OBS: *Fuente → Navegador*, URL
    `http://localhost:8765/camara?limpio` (sin textos encima), 1920×1080.
@@ -1041,11 +1041,11 @@ código está en `discord.js`.
 | «Acepta el aviso en la app de Discord de la PC…» | El aviso está abierto en Discord esperándote (hasta 3 minutos). |
 | «No estás en un canal de voz» | Conectado, pero sin llamada. Los botones de micrófono y audífonos sí funcionan. |
 | «Discord no está disponible» + motivo | Discord no reconoce el `clientId`: revisa el Client ID de `config.json`. |
-| «Discord solo se ve por el cable o la red directa…» | Abriste el panel por la red de casa (solo lectura). |
+| «Discord solo se ve por el cable o por Wi-Fi con el equipo emparejado…» | Abriste el panel por la red de casa (solo lectura). |
 
 ### Por dónde viaja
 
-- **Por cable y por la red directa** (las vías con control y token): sí. El evento `discord`
+- **Por cable y por Wi-Fi emparejado** (las vías con control y token): sí. El evento `discord`
   lleva el nombre del canal y, de cada persona, su nombre, su id de Discord y si habla / está
   silenciada. Las fotos las descarga **la PC** (`cdn.discordapp.com`) y se las da al equipo en
   `/api/discord/avatar/<id>`; la tablet no sale a internet. Solo se sirven fotos de quien está
@@ -1090,7 +1090,7 @@ pone tenue o claro el escritorio cuando el HDR está activo. Agregado el 2026-12
   cambia en vivo (probado 2026-12-06 en *Mi Monitor*: 256 → 288 → 256 nits).
 - El servidor lo relee cada 10 s (por si lo cambias en Windows) y lo manda en el evento `hdr`.
   El celular solo manda un entero 0–100 (`POST /api/hdr`, con token); el servidor lo convierte.
-- Por cable y por la red directa; **no** por la red de casa (solo lectura).
+- Por cable y por Wi-Fi emparejado; **no** por la red de casa (solo lectura).
 - No es el brillo real de la pantalla (la luz del panel del monitor); ese se controla en el
   menú del monitor o, si lo soporta, por DDC/CI (no implementado).
 
@@ -1157,49 +1157,49 @@ hasta 60 caracteres, `texto` 60, `icono` 16, `grupo` 40.
     los equipos por cable y no abre ninguna ruta de acción.
   - **Qué no cambia**: por la red de casa nunca hay control de la PC (botones, macros, teclas,
     cerrar programas, permisos de Claude Code, preferencias): eso existe solo en 127.0.0.1 (el
-    cable) y, para equipos emparejados, en la red directa (ver el punto siguiente).
+    cable) y, para equipos emparejados, por Wi-Fi con HTTPS (ver el punto siguiente).
     Desde internet no se llega: es una IP privada y no se abre ningún puerto en el router.
   - **Ojo con a quién le das el Wi-Fi**: úsalo solo en la red de casa. En una red compartida
     (visitas, oficina) borra `"red"`.
   - Cómo apagarlo: borrar `"red"` de `config.json` y reiniciar el panel.
-- **Red directa (`"redDirecta"`, hoy sí, para la tablet)**: un tercer punto de escucha, solo en
-  `<IP-zona>` (la IP de la PC en su propio Wi-Fi «Panel-PC»), con **control completo para
-  equipos emparejados**. Es la única vía fuera del cable por la que se puede actuar sobre la PC.
-  Modelo de amenazas:
-  - **Dos barreras**: (1) la contraseña WPA2 de «Panel-PC» (`zona-wifi.json`, al azar) para
-    estar en esa red, y (2) el emparejamiento. **Quien se conecte a «Panel-PC» sin estar
-    emparejado solo ve la pantalla de emparejar**: toda otra ruta contesta 403 y esa pantalla
-    no trae ningún dato de la PC ni ningún token.
-  - **La clave de emparejamiento** (6 dígitos) solo se muestra en la PC y en un panel de
-    `localhost` (el A25 por cable), solo existe cuando alguien la pide ahí, vale 5 minutos y un
-    uso, y se anula a los 5 fallos: adivinarla es 5 entre un millón por cada código que **tú**
-    generes. No hay forma de pedir un código desde la red.
-  - **El token de equipo** (256 bits al azar) vive en una cookie `HttpOnly; SameSite=Strict` de
-    la tablet; la PC guarda solo su SHA-256 (`equipos-emparejados.json`): quien lea ese archivo
-    no puede hacerse pasar por la tablet. Además, cada página lleva un **token de sesión**
-    propio de ese equipo (cambia en cada arranque del panel) que hay que mandar en cada acción;
-    solo vale junto con la cookie, así que otra página abierta en la tablet no puede usar el
-    panel (misma protección que en `localhost`, más `SameSite=Strict` y la verificación de
-    `Host`). **El token de control de `localhost` nunca se sirve por la red directa** y no vale
-    ahí; el de la tablet tampoco vale en `localhost`.
-  - **Va por HTTP sin cifrar, dentro de una red WPA2 propia.** El cifrado lo pone el Wi-Fi: lo
-    que viaja entre la tablet y la PC no lo ve quien no tenga la contraseña de «Panel-PC». Pero
-    WPA2 con contraseña compartida no aísla a los equipos entre sí: **otro equipo que también
-    tenga esa contraseña** y capture el tráfico podría leer lo que ve la tablet y copiar su
-    cookie y su token de sesión, es decir, controlar la PC como ella. Por eso: **no le des la
-    contraseña de «Panel-PC» a ningún otro equipo** (para visitas, el Wi-Fi de casa), y si
-    alguna vez se compartió, cambia la contraseña en `zona-wifi.json` (apaga y enciende la
-    zona) y revoca y vuelve a emparejar la tablet.
-  - **Tablet perdida o prestada**: quien tenga la tablet desbloqueada tiene el control que
-    tiene ella. Revócala en Ajustes del A25 (o borra `equipos-emparejados.json`).
-  - **Qué puede hacer una tablet emparejada**: lo mismo que el A25 por cable (ver los puntos de
-    abajo: solo ids de botones de `config.json`, preferencias validadas, etc.). No puede pedir
-    códigos, revocar equipos, ni tocar `config.json`.
-  - Desde internet no se llega: es una red privada creada por la PC y no se abre ningún puerto
-    en el router. El punto de escucha solo acepta orígenes `<red-zona>.x`.
-  - **Firewall**: Norton 360 dejó pasar a la tablet sin crear reglas (2026-12-06). Si se usa el
-    Firewall de Windows, la regla mínima es como la de la red de casa, con
-    `-RemoteAddress <red-zona>.0/24` y el perfil que Windows le ponga a esa red.
+- **Wi-Fi con emparejamiento (`"wifi"`, apagado si no se enciende)**: un servidor HTTPS en las
+  IP privadas de la PC, con **control para equipos emparejados**. Es la única vía fuera del
+  cable por la que se puede actuar sobre la PC. Modelo de amenazas:
+  - **Va cifrado (TLS 1.2 o 1.3) y el celular sabe con quién habla.** El certificado es
+    autofirmado, así que nadie lo valida por su firma: la app guarda su **huella SHA-256**, que
+    le llega en el QR (por la cámara, no por la red), y rechaza cualquier otro certificado.
+    Quien esté en tu Wi-Fi no puede leer el tráfico ni ponerse en medio sin que la app lo note.
+  - **Emparejar escribiendo el código** no trae la huella: la app la toma de quien conteste y
+    **tú la comparas** con la de la ventanita. Si alguien en tu red se hace pasar por la PC en
+    ese momento, las huellas no coinciden; si aceptas sin mirar, podría quedarse con el código
+    y emparejarse él. Por eso el camino normal es el QR.
+  - **El código** (6 dígitos, o la clave de 128 bits del QR) solo se muestra en la ventanita de
+    la PC, solo existe cuando alguien lo pide ahí, vale 3 minutos y un uso, y se anula a los 5
+    fallos: adivinar los 6 dígitos es 5 entre un millón por cada código que **tú** generes. No
+    hay forma de pedir un código desde la red ni desde un celular.
+  - **El token de equipo** (256 bits al azar) vive en los datos privados de la app; viaja en
+    una cookie `Secure` solo por HTTPS hacia la PC. La PC guarda solo su SHA-256
+    (`equipos-emparejados.json`): quien lea ese archivo no puede hacerse pasar por el equipo.
+    Además, cada página lleva un **token de sesión** propio de ese equipo (cambia en cada
+    arranque del panel) que hay que mandar en cada acción y solo vale junto con la cookie.
+    **El token de control de `localhost` nunca se sirve por Wi-Fi** y no vale ahí; el del
+    equipo tampoco vale en `localhost`.
+  - **`Host` y `Origin`**: se rechaza cualquier `Host` que no sea `<IP de la PC>:<puerto>`
+    (421) y cualquier petición cuyo `Origin` no sea ese mismo origen HTTPS (403). No hay
+    cabeceras CORS en ninguna ruta.
+  - **Sin emparejar no hay nada que ver**: todo contesta 401 salvo `/favicon.ico` (vacío) y
+    `POST /api/emparejar`, que sin un código vigente contesta 410.
+  - **Qué NO se puede por Wi-Fi ni emparejado**: la cámara, la ventanita y sus acciones
+    (emparejar, quitar equipos, cambiar `config.json`), `/configurar` y el hook de permisos.
+  - **Celular perdido o prestado**: quien lo tenga desbloqueado y en tu Wi-Fi tiene el control
+    que tiene él. **Quítalo** en la ventanita (Equipos → Quitar): es inmediato.
+  - **`certificado-wifi.pem` lleva la clave privada**: quien la copie puede hacerse pasar por
+    la PC ante tus celulares emparejados (no al revés: no le da control de la PC). No lo
+    compartas; si se filtró, bórralo (se crea otro) y empareja de nuevo.
+  - Desde internet no se llega: solo IP privadas, solo la misma subred, y no se abre ningún
+    puerto en el router. **Úsalo solo en la red de casa**: en una red compartida apágalo.
+  - Cómo apagarlo: ventanita → Equipos → «Usar el panel por Wi-Fi» (o borrar `"wifi"` de
+    `config.json`). El puerto se cierra al momento.
 - **Cambio de vía de la tablet** (el indicador de arriba): no relaja nada del acceso por la
   red de casa. Por ella siguen existiendo solo las tres rutas `GET` y todo lo demás da 403. La página
   de red lleva **solo el token de la red** y, de nuevo, la dirección `http://localhost:8765/?equipo=<serie>`,
@@ -1228,7 +1228,7 @@ hasta 60 caracteres, `texto` 60, `icono` 16, `grupo` 40.
   página web abierta en la PC use el panel. También se rechazan peticiones con otro `Host`
   (protección contra DNS rebinding).
 - **Ventanita de la PC** (`/pc` y `/api/pc/*`, en `pc.js`): solo se atiende al navegador de la
-  PC. Por la red de casa, por la red directa (aunque el equipo esté emparejado) y por el túnel
+  PC. Por la red de casa, por Wi-Fi (aunque el equipo esté emparejado) y por el túnel
   del cable de un equipo (cada túnel llega a su propio puerto, ver `puertoDeCable`) contesta
   **403**. Sus acciones piden un token propio (`X-Pc-Token`, distinto del de los equipos, nuevo
   en cada arranque), cuerpo JSON y que el `Origin`, si viene, sea el del panel; además de la
@@ -1307,15 +1307,16 @@ hasta 60 caracteres, `texto` 60, `icono` 16, `grupo` 40.
   (`LICENCIA-PhoneBox-MIT.txt`), de donde se adaptaron tres temas y el vidrio. El servidor solo sirve esos cuatro archivos
   (`/fuentes/…`, lista fija `FUENTES_ARCHIVOS`), también a los equipos de la red local.
 - `config.json`: puerto, disco, botones, perfiles de equipos, `"red"` (quién entra por la red
-  local, solo lectura) y `"redDirecta"` (el Wi-Fi propio de la PC, control con emparejamiento)
+  local, solo lectura) y `"wifi"` (el acceso por Wi-Fi con emparejamiento)
   (solo se edita en la PC).
   Claves poco usadas: `"adb"` (ruta de `adb.exe` si no está el de winget ni en el PATH).
-- `public/emparejar.html`: la pantalla «Emparejar este equipo» (lo único que ve por la red
-  directa un equipo sin emparejar).
-- `zona-wifi.ps1` y `zona-wifi.json`: encender / apagar / ver la zona Wi-Fi «Panel-PC», y su
-  nombre y contraseña (no compartas ese archivo).
-- `equipos-emparejados.json`: equipos emparejados por la red directa (nombre, fecha, IP y el
-  SHA-256 de su token; lo escribe el servidor; borrarlo los desempareja a todos).
+- `certificado.js`: crea el certificado TLS autofirmado del acceso por Wi-Fi (solo `crypto` de
+  Node). `certificado-wifi.pem`: ese certificado con su clave privada (lo escribe el servidor;
+  no lo compartas; borrarlo obliga a emparejar todo otra vez).
+- `qr.js`: generador de códigos QR propio (modo byte, nivel M, versiones 1–15), para el QR de
+  emparejar.
+- `equipos-emparejados.json`: equipos emparejados por Wi-Fi (modelo, fecha, última IP, serie
+  si se sabe y el SHA-256 de su token; lo escribe el servidor; borrarlo los desempareja a todos).
 - `equipos-wifi.json`: última IP de Wi-Fi de cada equipo con `"wifi": true` (lo escribe el
   servidor; se puede borrar, se vuelve a crear al conectar el equipo por USB).
 - `preferencias.json`: tema, tamaño, pestañas, Escritorio, vestuario del avatar, si el video flotante se abre solo y si se esconde en la PC
