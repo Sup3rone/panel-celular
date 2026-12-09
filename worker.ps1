@@ -3,6 +3,7 @@
 #   teclas 17,16,83   -> pulsa esa combinación de códigos virtuales (VK)
 #   escribir <base64> -> escribe ese texto UTF-8 (viene de config.json, nunca del celular)
 #   musica            -> qué está sonando (control multimedia de Windows)
+#   portada           -> la portada de lo que suena (base64) o datos = null
 #   pip               -> ventanas de video flotante (picture-in-picture) de los navegadores
 #   foto <handle>     -> foto fija (JPEG en base64) de una de esas ventanas, y solo de esas
 #   esconder <handle> -> saca de la pantalla una de esas ventanas (y solo de esas); la posicion la calcula este archivo
@@ -365,6 +366,9 @@ try {
     }
     $null = [Windows.Media.Control.GlobalSystemMediaTransportControlsSessionManager, Windows.Media.Control, ContentType = WindowsRuntime]
     $script:gestor = Esperar ([Windows.Media.Control.GlobalSystemMediaTransportControlsSessionManager]::RequestAsync()) ([Windows.Media.Control.GlobalSystemMediaTransportControlsSessionManager])
+    # Tipos para leer la portada (Thumbnail) de lo que suena.
+    $null = [Windows.Storage.Streams.IRandomAccessStreamWithContentType, Windows.Storage.Streams, ContentType = WindowsRuntime]
+    $null = [Windows.Storage.Streams.DataReader, Windows.Storage.Streams, ContentType = WindowsRuntime]
 } catch {
     [Console]::Error.WriteLine("Control multimedia no disponible: $($_.Exception.Message)")
 }
@@ -388,6 +392,35 @@ function Obtener-Musica {
             duracion = [math]::Round(($tl.EndTime - $tl.StartTime).TotalSeconds, 2)
             medido   = $tl.LastUpdatedTime.ToUnixTimeMilliseconds()
         }
+    }
+}
+
+# Portada de lo que suena, en base64. PowerShell 5.1 entrega el flujo como un __ComObject sin
+# tipo (no deja convertirlo ni llamar sus métodos directamente): se llama a cada método por
+# reflexión a través de su interfaz. Sin portada (o muy grande) devuelve datos = $null.
+function Obtener-Portada {
+    $nada = @{ ok = $true; datos = $null }
+    if ($null -eq $script:gestor) { return $nada }
+    $s = $script:gestor.GetCurrentSession()
+    if ($null -eq $s) { return $nada }
+    $p = Esperar ($s.TryGetMediaPropertiesAsync()) ([Windows.Media.Control.GlobalSystemMediaTransportControlsSessionMediaProperties])
+    if ($null -eq $p -or $null -eq $p.Thumbnail) { return $nada }
+    $st = Esperar ($p.Thumbnail.OpenReadAsync()) ([Windows.Storage.Streams.IRandomAccessStreamWithContentType])
+    if ($null -eq $st) { return $nada }
+    try {
+        $iras = [Windows.Storage.Streams.IRandomAccessStream]
+        $tam = [uint64]$iras.GetProperty('Size').GetValue($st)
+        if ($tam -eq 0 -or $tam -gt 4MB) { return $nada }
+        $entrada = $iras.GetMethod('GetInputStreamAt').Invoke($st, @([uint64]0))
+        $lector = [Windows.Storage.Streams.DataReader].GetConstructor(@([Windows.Storage.Streams.IInputStream])).Invoke(@($entrada))
+        $leidos = Esperar ($lector.LoadAsync([uint32]$tam)) ([uint32])
+        if ($leidos -ne $tam) { return $nada }
+        $bytes = New-Object byte[] $tam
+        $lector.ReadBytes($bytes)
+        try { $lector.Dispose() } catch {}
+        return @{ ok = $true; datos = [Convert]::ToBase64String($bytes) }
+    } finally {
+        try { [IDisposable].GetMethod('Dispose').Invoke($st, $null) } catch {}
     }
 }
 
@@ -510,6 +543,7 @@ while ($null -ne ($linea = [Console]::In.ReadLine())) {
                 $r = @{ ok = $true }
             }
             'musica' { $r = Obtener-Musica }
+            'portada' { $r = Obtener-Portada }
             'procesos' { $r = Obtener-Procesos }
             'cerrar' { $r = Cerrar-Proceso $partes[1] }
             'pip' {

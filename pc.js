@@ -21,6 +21,7 @@ const fs = require('fs');
 const path = require('path');
 const crypto = require('crypto');
 const { spawn, execFile } = require('child_process');
+const actualizador = require('./actualizar');
 
 const MAX_CARPETAS = 10, MAX_CUERPO = 4096, MAX_CUERPO_AJUSTE = 256 * 1024;
 // Códigos de salida que entiende iniciar.cmd: 75 = volver a lanzar el panel; 76 = se cerró a
@@ -296,6 +297,7 @@ function crear(ctx) {
   const PAGINA = fs.readFileSync(path.join(raiz, 'public', 'pc.html'), 'utf8').replace('{{TOKEN}}', TOKEN_PC);
   const CLAVES = { fotos: 'carpetasFotos', video: 'carpetasVideo' };
   let ventanaVista = 0; // última vez que la ventanita pidió algo (para no abrir otra al reiniciar)
+  const act = actualizador.crear({ raiz, log }); // «Buscar actualización» (actualizar.js)
 
   const json = (res, codigo, datos) => { res.writeHead(codigo, { 'Content-Type': 'application/json', 'Cache-Control': 'no-store' }); res.end(JSON.stringify(datos)); };
   const leerCuerpo = (req, max = MAX_CUERPO) => new Promise((ok, err) => {
@@ -410,6 +412,8 @@ function crear(ctx) {
       ajustes: ctx.ajustes(),
       // Wi-Fi con emparejamiento: encendido o no, el código y el QR vigentes y los equipos emparejados.
       wifi: ctx.wifi ? ctx.wifi() : null,
+      // Versión instalada y si hay una nueva en GitHub.
+      actualizacion: act.estado(),
     };
   }
 
@@ -488,6 +492,16 @@ function crear(ctx) {
             if (!ctx.configurar) return json(res, 404, { ok: false, error: 'Aquí no hay página de configuración' });
             ctx.abrir(`http://localhost:${puerto}/configurar`);
             return json(res, 200, { ok: true });
+          case '/api/pc/actualizar/buscar':
+            await act.buscar();
+            return json(res, 200, { ok: true, ...estado() });
+          case '/api/pc/actualizar/instalar': {
+            const r = await act.instalar();
+            if (!ctx.lanzador) return json(res, 200, { ok: true, version: r.version, reiniciar: false, ...estado() });
+            // Como «Reiniciar panel»: iniciar.cmd lo vuelve a lanzar ya con el código nuevo.
+            res.once('finish', () => setTimeout(() => ctx.salir(SALIDA_REINICIAR), 800));
+            return json(res, 200, { ok: true, version: r.version, reiniciar: true, ...estado() });
+          }
           case '/api/pc/reiniciar':
             if (!ctx.lanzador) return json(res, 409, { ok: false, error: 'Para reiniciar desde aquí, abre el panel con iniciar.cmd' });
             log('Ventanita: reiniciar el panel');
@@ -508,6 +522,11 @@ function crear(ctx) {
   function iniciar() {
     leerEnergia().catch(() => {});
     setInterval(() => enCola(leerEnergia).catch(() => {}), 60000);
+    // Se mira si hay versión nueva al arrancar y luego cada 12 h (una consulta a GitHub).
+    if (!act.estado().desarrollo) {
+      setTimeout(() => act.buscar().catch(() => {}), 15000);
+      setInterval(() => act.buscar().catch(() => {}), 12 * 3600 * 1000).unref();
+    }
     if (process.env.PANEL_VENTANA !== '1') return; // la ventanita solo se abre desde iniciar.cmd
     // Si quedó una ventanita abierta (de antes de cerrar el panel, o tras un reinicio), vuelve a
     // conectarse sola en un par de segundos: se espera un momento y solo se abre otra si nadie

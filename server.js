@@ -710,11 +710,42 @@ function atenderDiscord(req, res, url, token) {
   res.writeHead(404); res.end();
 }
 
+// ---------- Portada de lo que suena ----------
+// Se pide al auxiliar solo cuando cambia la canción, y se repite 2 veces más (cada 2 s): algunas
+// apps (Spotify) actualizan la portada un momento después que el título. El celular la pide a
+// /api/musica/portada con el id en la URL, así que cada portada se descarga una sola vez.
+const portada = { clave: null, id: null, buf: null, tipo: null, intentos: 0 };
+function tipoImagen(b) {
+  if (b.length > 8 && b[0] === 0x89 && b[1] === 0x50 && b[2] === 0x4e && b[3] === 0x47) return 'image/png';
+  if (b.length > 3 && b[0] === 0xff && b[1] === 0xd8 && b[2] === 0xff) return 'image/jpeg';
+  if (b.length > 12 && b.toString('latin1', 0, 4) === 'RIFF' && b.toString('latin1', 8, 12) === 'WEBP') return 'image/webp';
+  if (b.length > 6 && b.toString('latin1', 0, 4) === 'GIF8') return 'image/gif';
+  return null;
+}
+async function leerPortada(m) {
+  const clave = m ? [m.app, m.titulo, m.artista, m.album].join('|') : null;
+  // Canción nueva: se olvida la portada anterior (si la lectura falla, mejor ninguna que otra).
+  if (clave !== portada.clave) { Object.assign(portada, { clave, intentos: 3, id: null, buf: null, tipo: null }); }
+  if (!clave) { portada.id = portada.buf = portada.tipo = null; return; }
+  if (portada.intentos <= 0) return;
+  portada.intentos--;
+  try {
+    const r = await auxiliar.pedir('portada');
+    const buf = r.ok && typeof r.datos === 'string' ? Buffer.from(r.datos, 'base64') : null;
+    const tipo = buf && tipoImagen(buf);
+    if (!tipo) { portada.id = portada.buf = portada.tipo = null; return; }
+    const id = crypto.createHash('sha1').update(buf).digest('hex').slice(0, 16);
+    if (id !== portada.id) Object.assign(portada, { id, buf, tipo });
+  } catch { /* sin portada: se reintenta en el siguiente ciclo si quedan intentos */ }
+}
+
 let ultimoMusicaComparable;
 async function actualizarMusica() {
   try {
     const r = await auxiliar.pedir('musica');
     const m = r.ok ? r.musica : null;
+    await leerPortada(m);
+    if (m) m.portada = portada.id;
     if (m) {
       // Sin línea de tiempo (algunas apps no la dan) no hay posición; si la hay, se manda su
       // antigüedad en ms para que el celular calcule sin depender de que su reloj coincida.
@@ -1906,6 +1937,14 @@ function atender(req, res, red) {
       }
     }, () => { res.writeHead(413); res.end(); });
     return;
+  }
+
+  // Portada de lo que suena (la URL lleva su id: "v"; si ya cambió de canción, 404).
+  if (req.method === 'GET' && url.pathname === '/api/musica/portada') {
+    if (url.searchParams.get('t') !== token) { res.writeHead(403); return res.end(); }
+    if (!portada.buf || url.searchParams.get('v') !== portada.id) { res.writeHead(404, { 'Cache-Control': 'no-store' }); return res.end(); }
+    res.writeHead(200, { 'Content-Type': portada.tipo, 'Content-Length': portada.buf.length, 'Cache-Control': 'private, max-age=86400', 'X-Content-Type-Options': 'nosniff' });
+    return res.end(portada.buf);
   }
 
   if (req.method === 'GET' && url.pathname === '/api/fotos') {

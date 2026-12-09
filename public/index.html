@@ -547,6 +547,40 @@
   .mg-barra { height: var(--alto-barra, 4px); background: var(--borde); border-radius: var(--r-barra, 2px); overflow: hidden; margin-top: 8px; }
   .mg-barra i { display: block; height: 100%; width: 0; background: var(--texto); }
   .mg-tiempos { display: flex; justify-content: space-between; color: var(--muy-tenue); font-size: calc(12px * var(--e)); font-variant-numeric: tabular-nums; }
+  /* Portada de la canción detrás del título (tarjeta de Control, pestaña Música y widget).
+     El JS pone la clase .con-portada y la variable --portada: url(...). Encima de la imagen
+     el texto va siempre en blanco, sea cual sea el tema. */
+  .con-portada { isolation: isolate; color: #fff; }
+  .con-portada::before { content: ''; position: absolute; left: 0; top: 0; right: 0; bottom: 0; z-index: -1; border-radius: inherit; pointer-events: none;
+    background: linear-gradient(180deg, rgba(0,0,0,.10) 0%, rgba(0,0,0,.35) 45%, rgba(0,0,0,.85) 100%), var(--portada) center / cover no-repeat; }
+  .tarjeta.musica.con-portada { position: relative; overflow: hidden; border-color: transparent; }
+  /* En la tarjeta de Control y en el widget el título va arriba: oscurecido parejo. */
+  :is(.tarjeta.musica, .w-musica).con-portada::before {
+    background: linear-gradient(180deg, rgba(0,0,0,.55), rgba(0,0,0,.45) 50%, rgba(0,0,0,.7)), var(--portada) center / cover no-repeat; }
+  /* (doble clase: tienen que ganarle a los colores de cada tema y del widget) */
+  .con-portada.con-portada :is(.t, .mg-titulo) { color: #fff; text-shadow: 0 1px 10px rgba(0,0,0,.5); }
+  .con-portada.con-portada :is(.a, .mg-artista, .mg-tiempos) { color: rgba(255,255,255,.82); text-shadow: 0 1px 6px rgba(0,0,0,.6); }
+  .con-portada.con-portada .mg-barra { background: rgba(255,255,255,.28); }
+  .con-portada.con-portada .mg-barra i { background: #fff; }
+  .con-portada.con-portada .controles button { background: rgba(0,0,0,.28); color: #fff; border-color: rgba(255,255,255,.18); box-shadow: none; }
+  .con-portada.con-portada .controles .principal { background: #fff; color: #111; border-color: #fff; }
+  /* Pestaña Música: la info se vuelve una tarjeta cuadrada con la portada... */
+  .mg-info { position: relative; border-radius: var(--r); }
+  .mg-info.con-portada { justify-content: flex-end; min-height: min(92vw, 62vh, 440px); padding: 20px; box-shadow: 0 14px 40px rgba(0,0,0,.35); }
+  .mg-info.con-portada .mg-titulo { font-size: calc(30px * var(--e)); }
+  /* ...y el fondo de la pestaña, la misma portada muy desenfocada. */
+  .pagina[data-id="musica"] { position: relative; isolation: isolate; }
+  .mg-fondo { display: none; }
+  .pagina.con-fondo .mg-fondo { display: block; position: absolute; left: 0; top: 0; right: 0; bottom: 0; z-index: -1; pointer-events: none; overflow: hidden; border-radius: var(--r); }
+  .pagina.con-fondo .mg-fondo::before { content: ''; position: absolute; left: -10%; top: -10%; right: -10%; bottom: -10%;
+    background: var(--portada) center / cover no-repeat; filter: blur(40px) brightness(.45) saturate(1.2); }
+  .pagina.con-fondo .musica-grande { position: relative; isolation: isolate; }
+  html.ligero .pagina.con-fondo .mg-fondo::before { filter: none; opacity: .25; }
+  /* Sobre el fondo oscuro, la letra va en blanco aunque el tema sea claro. */
+  .pagina.con-fondo .letra p { color: rgba(255,255,255,.42); }
+  .pagina.con-fondo .letra p.pasada { color: rgba(255,255,255,.28); }
+  .pagina.con-fondo .letra p.actual { color: #fff; }
+  .pagina.con-fondo .letra :is(.letra-estado, .plana) { color: rgba(255,255,255,.7); }
   .letra { position: relative; overflow-y: auto; scroll-behavior: smooth; scrollbar-width: none; min-height: 200px; max-height: calc(var(--alto, 100vh) - 190px); max-height: calc(100dvh - 190px); padding: 30% 4px; -webkit-mask-image: linear-gradient(transparent, #000 18%, #000 82%, transparent); mask-image: linear-gradient(transparent, #000 18%, #000 82%, transparent); }
   .letra p { font-size: calc(20px * var(--e)); font-weight: 600; line-height: 1.35; color: var(--letra-apagada); margin: 10px 0; transition: color .3s, transform .3s; transform-origin: left center; }
   .letra p.actual { color: var(--texto); transform: scale(1.04); }
@@ -971,6 +1005,13 @@
   html.ligero .chip.busy::before, html.ligero .chip.waiting::before, html.ligero .agente .punto { animation: none; }
   html.ligero .descanso { transition: none; }
 
+  /* ---------- Filtro cálido (solo la tablet MT8163, pedido del usuario 2026-12-08) ---------- */
+  /* Su pantalla es muy brillante y fría: una capa ámbar en "multiply" le quita azul y algo de
+     luz sin aclarar los negros. No recibe toques. La activa el script ("Equipo y perfil"). */
+  #filtroCalido { display: none; }
+  html.filtro-calido #filtroCalido { display: block; position: fixed; left: 0; top: 0; right: 0; bottom: 0;
+    z-index: 2147483647; pointer-events: none; background: rgb(255, 196, 130); mix-blend-mode: multiply; }
+
   /* ---------- Chrome viejo (el último que acepta Android 5 es el 95) ---------- */
   /* Estos bloques solo se aplican donde falta la función; en un Chrome actual no hacen nada. */
   /* Sin color-mix(): los colores derivados de cada tema van ya calculados. */
@@ -1099,6 +1140,7 @@
   </section>
 
   <section class="pagina" data-id="musica" data-nombre="Música">
+    <div class="mg-fondo"></div>
     <div class="musica-grande">
       <div class="mg-info">
         <div id="mgTitulo" class="mg-titulo">Nada sonando</div>
@@ -1310,6 +1352,21 @@ function equipoDebil() {
 const MOTIVO_LIGERO = EQUIPO.perfil === 'ligero' ? 'así se eligió para este equipo' : EQUIPO.perfil === 'completo' ? '' : equipoDebil();
 const LIGERO = Boolean(MOTIVO_LIGERO);
 document.documentElement.classList.toggle('ligero', LIGERO);
+// Filtro cálido solo en la tablet MT8163 (modelo "1016"; su Chrome 95 lo dice en el user-agent,
+// entre por la vía que entre). "?calido=0|1" lo fuerza para probar en otro equipo.
+const PIDE_CALIDO = new URLSearchParams(location.search).get('calido');
+const FILTRO_CALIDO = PIDE_CALIDO ? PIDE_CALIDO === '1'
+  : EQUIPO.serie === '0123456789ABCDEF' || /Android 5\.1(\.\d+)?; 1016 Build/.test(navigator.userAgent);
+document.documentElement.classList.toggle('filtro-calido', FILTRO_CALIDO);
+function ponerFiltroCalido() {
+  const capa = document.createElement('div');
+  capa.id = 'filtroCalido';
+  document.body.appendChild(capa);
+}
+if (FILTRO_CALIDO) {
+  if (document.body) ponerFiltroCalido();
+  else document.addEventListener('DOMContentLoaded', ponerFiltroCalido);
+}
 // Solo lectura: la página se pidió por la red local (no por el cable). La PC rechaza con 403
 // todo lo que actúe sobre ella; aquí solo se apagan esos controles para que no confundan.
 const SOLO_LECTURA = INICIO.soloLectura === true;
@@ -1790,6 +1847,21 @@ function pintarMusica(m) {
   $('#mgArtista').textContent = sub;
   const d = iconoMusica();
   document.querySelectorAll('#iconoPlay, .icono-play').forEach((p) => p.setAttribute('d', d));
+  const url = urlPortada();
+  if (url) new Image().src = url; // se descarga ya; las capas la toman de la caché
+  document.querySelectorAll('.tarjeta.musica, .mg-info, .w-musica').forEach((el) => ponerPortada(el, 'con-portada'));
+  const pag = document.querySelector('.pagina[data-id="musica"]');
+  if (pag) ponerPortada(pag, 'con-fondo');
+}
+// Portada de la canción (la PC manda su id; null si no hay). La URL cambia con cada portada.
+const urlPortada = () => (musica?.portada ? `/api/musica/portada?t=${TOKEN}&v=${encodeURIComponent(musica.portada)}` : null);
+function ponerPortada(el, clase) {
+  const url = urlPortada();
+  if (el._portada === url) return;
+  el._portada = url;
+  el.classList.toggle(clase, Boolean(url));
+  if (url) el.style.setProperty('--portada', `url("${url}")`);
+  else el.style.removeProperty('--portada');
 }
 // Posición actual estimada: la última medida + lo que pasó desde entonces (si está sonando).
 function posicionMusica() {
@@ -2637,6 +2709,7 @@ const WIDGETS = {
     html: () => `<div><div class="t"></div><div class="a"></div></div>
       <div class="w-m-avance"><div class="mg-barra"><i></i></div><div class="mg-tiempos"><span></span><span></span></div></div>${CONTROLES_MUSICA}`,
     pintar(c) {
+      ponerPortada(c, 'con-portada');
       poner(c.querySelector('.t'), musica?.titulo || 'Nada sonando');
       poner(c.querySelector('.a'), subMusica());
       const p = c.querySelector('[data-play]'), d = iconoMusica();

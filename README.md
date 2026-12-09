@@ -1,8 +1,8 @@
 # Panel del celular
 
-Convierte el celular (Samsung A25) en un panel de escritorio para la PC, conectado por cable USB.
+Convierte un celular Android en un panel de escritorio para la PC, conectado por cable USB.
 Es una alternativa propia a PhoneBox: sin app que instalar, sin ejecutables sin firma y sin red.
-Puede atender varios equipos a la vez (p. ej. el A25 y una tablet vieja con un perfil ligero):
+Puede atender varios equipos a la vez (p. ej. un celular moderno y una tablet vieja con un perfil ligero):
 ver *Varios equipos y perfiles*. Las únicas excepciones a "sin red" son opcionales y están
 apagadas si no se configuran:
 
@@ -109,6 +109,19 @@ hace de geocodificador y `PANEL_PRUEBA_BATERIA=1` hace como si la PC tuviera bat
 `PANEL_PRUEBA=1` (sin adb, sin `worker.ps1`, sin abrir el navegador) nunca se abre un diálogo;
 `PANEL_PUERTO=8799` cambia el puerto. La lista completa está en `LEEME.md`.
 
+### Actualizar desde la ventanita (`actualizar.js`)
+
+**Inicio → Versión → Buscar actualización** (y solo al arrancar, y cada 12 h) consulta el último
+Release público de `Sup3rone/panel-celular` en la API de GitHub. Si es más nuevo que el archivo
+`VERSION` (lo mete en el zip el workflow al publicar), **Actualizar** descarga
+`panel-pc-<versión>.zip` (solo de `github.com` / `*.githubusercontent.com`, siguiendo cada
+redirección a mano), lo descomprime en una carpeta temporal, comprueba que trae esa versión y los
+archivos básicos, guarda en `respaldos\antes-de-<versión>-…` todo lo que va a reemplazar, copia el
+código encima y reinicia el panel (salida 75). Nunca toca `config.json`, `preferencias.json`, los
+secretos de Discord, los equipos emparejados, el certificado ni las carpetas `respaldos`,
+`.ventana-pc` o `gnirehtet`. Una copia de git (con carpeta `.git`) no se actualiza así: dice que
+uses `git pull`. Con el repositorio privado la consulta da 404 y la ventanita lo avisa.
+
 ## Pantallas de la PC (apagado de pantalla y suspensión)
 
 El panel lee y cambia, con `powercfg` sobre el plan de energía activo, en cuánto tiempo se
@@ -132,8 +145,8 @@ no se envía.
 
 ## Varios equipos y perfiles
 
-El panel atiende a **todos los equipos Android conectados** (hoy: el Samsung A25 y una tablet
-"alps 1016" con Android 5.1 y 1 GB de RAM), no solo a uno. Al arrancar, y cada vez que se
+El panel atiende a **todos los equipos Android conectados** (p. ej. un celular actual y una tablet
+vieja con Android 5.1 y 1 GB de RAM), no solo a uno. Al arrancar, y cada vez que se
 conecta uno después, a cada equipo le hace `adb reverse` y le abre el panel (en la app «Panel»
 si la tiene instalada, ver *App Android «Panel»*; si no, en Chrome); todos los comandos
 llevan `adb -s <serie>`. El Escritorio y las preferencias son los mismos para todos.
@@ -149,7 +162,7 @@ Cada equipo puede tener un perfil en `config.json`, por su número de serie (el 
 
 ```json
 "equipos": {
-  "<serie-del-celular>": { "nombre": "Samsung A25", "perfil": "completo", "internetPorCable": true },
+  "<serie-del-celular>": { "nombre": "Mi celular", "perfil": "completo", "internetPorCable": true },
   "0123456789ABCDEF": { "nombre": "Tablet", "perfil": "ligero", "internetPorCable": false, "wifi": false }
 }
 ```
@@ -170,20 +183,20 @@ Cada equipo puede tener un perfil en `config.json`, por su número de serie (el 
   el perfil ligero y por qué.
 - **Sin perfil en `config.json`** la página se pone ligera sola si el equipo tiene 1 GB de
   memoria o menos (`navigator.deviceMemory`), 2 núcleos o menos, no tiene WebGL 2 o usa un
-  Android anterior al 8. El A25 no cumple ninguna, así que sigue completo aunque no esté en la lista.
+  Android anterior al 8. Un celular actual no cumple ninguna, así que sigue completo aunque no esté en la lista.
 - **Cómo sabe la página qué equipo es**: por el túnel por el que llega. El `adb reverse` de cada
   equipo manda su `localhost:8765` a **un puerto propio** de la PC (en 127.0.0.1, lo elige el
   sistema al arrancar; `adb -s <serie> reverse --list` lo muestra), así que el servidor sabe de
   qué equipo es cada página aunque se abra como `http://localhost:8765/` a secas. De ahí salen
   el nombre, el perfil y **la batería de arriba, que es solo la de ese equipo** (antes dependía
-  de `?equipo=<serie>` en la dirección, y una página sin eso mostraba la batería del A25 en la
+  de `?equipo=<serie>` en la dirección, y una página sin eso mostraba la batería del celular principal en la
   tablet). La PC sigue abriendo `http://localhost:8765/?equipo=<serie>`; en el navegador de la
   PC (fuera de cualquier túnel) `?equipo=` todavía sirve, solo para equipos conocidos. Para
   probar un perfil en cualquier navegador: `http://localhost:8765/?perfil=ligero` (o `completo`).
 - **Lectura de la batería**: cada 30 s, con `dumpsys battery` más lo que dice el kernel
   (`/sys/class/power_supply/battery/capacity` y `status`) cuando el shell lo puede leer. La
   tablet imprime en `dumpsys` cada dato dos veces (`level: 30` y `level: 50`); vale el primero,
-  que es el que coincide con el kernel. En el A25 el shell no lee `/sys` y se usa solo `dumpsys`.
+  que es el que coincide con el kernel. En algunos celulares (p. ej. Samsung recientes) el shell no lee `/sys` y se usa solo `dumpsys`.
 - **Chrome viejo**: Android 5 se queda en Chrome 95. La página trae alternativas para lo que
   ese Chrome no tiene (`color-mix()`, *container queries* y unidades `cqw/cqh`, unidades `dvh`,
   `mask-image` sin prefijo); solo se activan donde faltan, así que un Chrome actual no cambia.
@@ -204,7 +217,7 @@ Cada equipo puede tener un perfil en `config.json`, por su número de serie (el 
 **Opcional y apagado por defecto** (`"wifi": false`): el cable USB es la conexión principal de
 todos los equipos. **Hoy no lo usa ningún equipo y con la tablet no sirve** (2026-12-06): ya
 con `adb connect` funcionando, `adb -s <IP-tablet>:5555 reverse tcp:8765 tcp:8765` responde
-"more than one device and emulator" mientras haya otro equipo conectado (el A25), también con
+"more than one device and emulator" mientras haya otro equipo conectado (el celular principal), también con
 `-t` y con `ANDROID_SERIAL`. Sin `adb reverse` el panel no llega a la tablet por esta vía, así
 que la tablet pasó a entrar por la red local (apartado siguiente). El código sigue aquí por si
 sirve con otro equipo; el cambio de vía al fallar el cable quedó sin probar.
@@ -285,7 +298,7 @@ Qué hace el panel cuando la lista existe:
 - La página se sabe en solo lectura: muestra «Solo lectura» arriba, los botones de Control y
   de música salen apagados y no hacen nada (avisan «Solo lectura»), no hay ✕ en Procesos, no
   se puede editar el Escritorio ni cambiar Ajustes, y no salen las pestañas Cámara ni Videos.
-  Tema, pestañas y Escritorio son los que se elijan desde el A25.
+  Tema, pestañas y Escritorio son los que se elijan desde el celular principal.
 - La tablet recibe **otro token**, distinto del de los equipos por cable: el token que permite
   pulsar botones nunca viaja por el Wi-Fi.
 - **adb**: a un equipo que está en `permitir` el panel no le abre Chrome, no le enciende la
@@ -325,14 +338,14 @@ emparejamiento*. Entre cable y Wi-Fi cambia la app, no la página.)
   en ninguna ruta; lo único que cambia es la política de contenido de **esa** página, que permite
   conectar (`connect-src`) a los orígenes de sus otras vías. Probado en Chrome 95 (Android 5.1).
 - **Qué hace la PC**: en cada revisión (cada 5 s) le repite `adb -s <serie> reverse tcp:8765
-  tcp:<su puerto>` a la tablet si la ve por USB, igual que al A25 (cada equipo con su puerto, ver
+  tcp:<su puerto>` a la tablet si la ve por USB, igual que al celular principal (cada equipo con su puerto, ver
   *Cómo sabe la página qué equipo es*). Si además hay una conexión de adb
   **por TCP** a la tablet (`<IP-tablet>:5555`, de un `adb connect` hecho a mano), la cierra
   (`adb disconnect`): con las dos, el `reverse` de esta tablet falla con "more than one device".
   No le abre Chrome ni le cambia la página: eso lo decide quien toca el indicador.
 - La dirección de red que usa «Por cable» **no está escrita fija**: la PC se la pasa a la página
   al servirla (la IP que tiene en la red de la tablet y el puerto de `"red"`).
-- Solo aplica a equipos que estén en `"red"` con su `"equipo"`. **El A25 no cambia de vía desde
+- Solo aplica a equipos que estén en `"red"` con su `"equipo"`. **Un celular por cable no cambia de vía desde
   la página** (con el Wi-Fi encendido solo muestra por dónde va: «Por cable» o «Wi-Fi»).
 - Por cable la tablet sí muestra su batería arriba, puede contestar permisos de Claude Code,
   pulsar botones y cambiar Ajustes. Sigue con el perfil ligero.
@@ -548,7 +561,7 @@ equipo, **por el Wi-Fi de casa** (ver *Por Wi-Fi con emparejamiento*).
 
 ### Equipos con un WebView antiguo (la tablet con Android 5.1)
 
-La app usa el *WebView del sistema*. En la tablet «alps 1016» ese componente es
+La app usa el *WebView del sistema*. En una tablet vieja con Android 5.1 ese componente puede ser
 `com.android.webview` versión **39** (de 2014), viene en la partición de sistema y no se
 actualiza desde la tienda; la página del panel necesita el equivalente a Chrome 80. Por eso
 ahí la app no intenta mostrar el panel: dice que el navegador interno es antiguo y **abre el
@@ -633,7 +646,7 @@ proyecto hermano `avatar-harness`, dibujado **en el celular** con WebGL (Three.j
 - **Cuidado del celular** (calor y batería):
   - Three.js (~700 KB) solo se descarga si hay un widget Avatar en el Escritorio.
   - Sin sombras reales ni mapa de entorno: dos luces y una sombra pintada bajo los pies.
-  - Resolución limitada a 1.5× (la pantalla del A25 es ~2.8×).
+  - Resolución limitada a 1.5× (la pantalla de un celular actual es ~2.8×).
   - 30 cuadros por segundo al moverse y 15 en reposo; la mitad si la batería llega a 40 °C.
   - El dibujo **se detiene** cuando no se ve: otra pestaña del panel, Chrome en segundo plano,
     modo descanso, reposo (PC desconectada), mientras editas el Escritorio y con un video a
@@ -750,7 +763,10 @@ escribe nada en 30 minutos sin haber terminado se da por cerrado y se oculta.
   dos veces cierra todas sus ventanas. Windows, el panel y Claude Code están protegidos.
 - **Música**: lo que suena en grande, con barra de avance y **letra sincronizada** de LRCLIB
   (solo se envía título, artista, álbum y duración; `"letras": false` lo apaga). Funciona con
-  canciones; los videos normales no tienen letra.
+  canciones; los videos normales no tienen letra. La **portada** de la canción va detrás del
+  título (aquí, en la tarjeta de Control y en el widget) y, desenfocada, de fondo de la pestaña.
+  Sale del control multimedia de Windows (no de internet): `worker.ps1 portada` la lee cuando
+  cambia la canción y el celular la pide a `/api/musica/portada?t=<token>&v=<id>`.
 - **Calma**: respiración guiada (4·6, caja 4·4·4·4, 4·7·8) con vibración en cada cambio.
 - **Clima** en el encabezado (Open-Meteo, sin cuenta): pon tu ciudad en `"clima": {"ciudad": "..."}`.
   Tocarlo muestra el pronóstico de 4 días.
@@ -777,7 +793,7 @@ Se desactiva con `"internetPorCable": false` en `config.json`.
 
 Con varios equipos, en la PC corre solo el servidor de relevo (`gnirehtet relay`) y el cliente
 se arranca **equipo por equipo** (`gnirehtet start <serie>`), únicamente en los que lo necesitan.
-Hoy solo lo recibe el A25. La primera vez, el equipo muestra el aviso de Android para permitir
+Hoy solo lo recibe el celular principal. La primera vez, el equipo muestra el aviso de Android para permitir
 la VPN: hay que aceptarlo en su pantalla. Si el arranque falla, el panel lo reintenta cada 15 s.
 **La tablet lleva `"internetPorCable": false`**: se probó con gnirehtet (2026-12-06) y su puerto
 USB se corta con tráfico fuerte (se perdía adb), así que su cable se usa solo para el
@@ -1294,6 +1310,8 @@ hasta 60 caracteres, `texto` 60, `icono` 16, `grupo` 40.
 - `pc.js` y `public/pc.html`: la ventanita de la PC (equipos, Discord, carpetas, la
   configuración en caliente, reiniciar y cerrar) y los tiempos de apagado de pantalla (`powercfg`). `.ventana-pc\` es el perfil de
   Chrome de esa ventanita (se crea solo; se puede borrar con la ventanita cerrada).
+- `actualizar.js`: «Buscar actualización» de la ventanita (descarga e instala el último Release).
+  `VERSION` (solo en el zip de un Release) dice qué versión está instalada.
 - `iniciar.cmd`: lanza el panel minimizado y lo vuelve a lanzar cuando sale con el código 75.
 - `instalar.cmd` / `instalar.ps1`: revisan e instalan con winget lo que falte (Node, adb, ffmpeg).
 - `configurar.js`: la página `/configurar` del primer arranque (y la guía de Discord); sus
