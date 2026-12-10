@@ -707,7 +707,10 @@
 
   .mg-posicion { position: relative; display: grid; align-items: center; min-height: 44px; }
   .mg-posicion::before, .mg-progreso {
-    grid-area: 1 / 1; display: block; height: 6px; border-radius: 999px; pointer-events: none;
+    grid-area: 1 / 1; display: block; pointer-events: none;
+    /* Mismo estilo que las barras del tema (grosor, esquinas y segmentos). */
+    height: max(var(--alto-barra, 6px), 4px); border-radius: var(--r-barra, 999px);
+    -webkit-mask-image: var(--seg, none); mask-image: var(--seg, none);
   }
   .mg-posicion::before { content: ''; background: var(--muy-tenue); }
   .mg-progreso { width: 0; background: var(--texto); }
@@ -1473,6 +1476,11 @@
         <h4>Pantalla limpia (solo widgets)</h4>
         <div id="ajLimpio" class="modos"><button data-limpio="0">Con barras</button><button data-limpio="1">Solo widgets</button></div>
         <p class="nota aj-nota">Quita la barra de arriba y las pestañas: todo va en los widgets del Escritorio. Para volver, mantén presionado el Escritorio y elige «Mostrar barras».</p>
+        <div id="ajPestanasAutoCaja" class="oculto">
+          <h4>Pestañas de abajo (app)</h4>
+          <div id="ajPestanasAuto" class="modos"><button data-pauto="0">Siempre visibles</button><button data-pauto="1">Esconder solas</button></div>
+          <p class="nota aj-nota">«Esconder solas»: las pestañas se ocultan a los 4 s (vuelven deslizando desde el borde de abajo) y Escritorio y Música usan toda la pantalla, sin la barra de arriba.</p>
+        </div>
         <h4>Video flotante de la PC (imagen con imagen)</h4>
         <div id="ajEspejo" class="modos"><button data-auto="1">Abrir solo</button><button data-auto="0">Solo avisar</button></div>
         <h4>Esconder la ventana flotante en la PC mientras se ve en el celular</h4>
@@ -1827,7 +1835,8 @@ addEventListener('resize', () => {
 const APP = window.PanelApp || null;
 const movimientoReducido = matchMedia('(prefers-reduced-motion: reduce)');
 function colocarAccionesVista(pagina) {
-  const amplia = pagina.matches('.pagina-e, [data-id="musica"]');
+  // Escritorio y Música sin la barra de arriba: solo con «Esconder solas» (prefs.pestanasAuto).
+  const amplia = Boolean(prefs.pestanasAuto) && pagina.matches('.pagina-e, [data-id="musica"]');
   const botones = [$('#eEditar'), $('#espChip'), $('#modoChip'), $('#viasMenu')];
   if (amplia) {
     const destino = pagina;
@@ -1852,7 +1861,7 @@ function iniciarNavegacionAndroid() {
   const cuerpo = document.body;
   const toques = new Set();
   const punteros = new Set();
-  const disponible = () => !cuerpo.classList.contains('limpio') && !cuerpo.classList.contains('editando');
+  const disponible = () => Boolean(prefs.pestanasAuto) && !cuerpo.classList.contains('limpio') && !cuerpo.classList.contains('editando');
   let ocultas = false;
   let temporizador;
   let gesto;
@@ -1886,7 +1895,7 @@ function iniciarNavegacionAndroid() {
       punteros.clear();
       gesto = null;
       if (habilitada) mostrar();
-      else clearTimeout(temporizador);
+      else { clearTimeout(temporizador); ocultas = false; }
     }
     pintar();
   }
@@ -4139,6 +4148,8 @@ function pintarAjustes() {
   for (const b of $('#ajEspejo').children) b.classList.toggle('sel', (b.dataset.auto === '1') === prefs.espejoAuto);
   for (const b of $('#ajEsconder').children) b.classList.toggle('sel', (b.dataset.esc === '1') === prefs.espejoEsconder);
   for (const b of $('#ajLimpio').children) b.classList.toggle('sel', (b.dataset.limpio === '1') === Boolean(prefs.soloWidgets));
+  $('#ajPestanasAutoCaja').classList.toggle('oculto', !APP);
+  for (const b of $('#ajPestanasAuto').children) b.classList.toggle('sel', (b.dataset.pauto === '1') === Boolean(prefs.pestanasAuto));
   if (LIGERO) {
     $('#ajEquipo').classList.remove('oculto');
     $('#ajEquipo').textContent = `${EQUIPO.nombre || 'Este equipo'} usa el perfil ligero (${MOTIVO_LIGERO}): ${INICIO.avatar ? 'sin avatar 3D y ' : ''}el widget del video flotante no transmite (el video sí se abre a pantalla completa).`;
@@ -4205,6 +4216,13 @@ $('#ajLimpio').addEventListener('click', (e) => {
   ponerLimpio(); pintarEscritorio(); pintarAjustes(); guardarPrefs();
   if (prefs.soloWidgets) aviso('Pantalla limpia. Para volver: mantén presionado el Escritorio', 4500);
 });
+// Pestañas de la app: «Esconder solas» activa el auto-ocultar y la vista amplia (sin barra de
+// arriba) en Escritorio y Música. Apagado por defecto.
+$('#ajPestanasAuto').addEventListener('click', (e) => {
+  const b = e.target.closest('[data-pauto]'); if (!b || (b.dataset.pauto === '1') === Boolean(prefs.pestanasAuto)) return;
+  prefs.pestanasAuto = b.dataset.pauto === '1';
+  aplicarPrefs(); guardarPrefs();
+});
 // Video flotante: "Abrir solo" lo pone a pantalla completa al detectarlo; "Solo avisar" deja
 // el botón ▶ del encabezado (y el widget) para abrirlo cuando quieras.
 $('#ajEspejo').addEventListener('click', (e) => {
@@ -4239,6 +4257,11 @@ function aplicarPrefs() {
   aplicarApariencia();
   construirPestanas();
   ponerLimpio();
+  if (APP) { // «Pestañas: esconder solas» se aplica al momento
+    const actual = document.querySelector(`.pagina[data-id="${document.body.dataset.pagina || ''}"]`);
+    if (actual) colocarAccionesVista(actual);
+    navegacionAndroid?.actualizar();
+  }
   pintarBotones(botonesLista); // por si cambió «Iconos del tema / Emojis»
   pintarEscritorio();
   pintarAjustes();

@@ -620,12 +620,17 @@ tamaño que quieras, todo desde el celular (en horizontal):
 
 ### Barras en la app Android
 
-La barra de pestañas se muestra al abrir el panel y se oculta tras cuatro segundos sin
-usarla. Desliza hacia arriba desde la franja justo encima del gesto de Inicio de Android
+Esto es opcional: en **Ajustes → Pestañas de abajo (app)** elige «Esconder solas»
+(`"pestanasAuto": true` en `preferencias.json`; viene apagado y la opción solo sale en la app).
+Con «Siempre visibles» la app se ve como en Chrome, con barra arriba y pestañas abajo.
+
+Con «Esconder solas», la barra de pestañas se muestra al abrir el panel y se oculta tras
+cuatro segundos sin usarla. Desliza hacia arriba desde la franja justo encima del gesto de Inicio de Android
 para recuperarla. Mientras mantienes el dedo en la barra o recorres las pestañas, sigue
 visible. Con movimiento reducido, aparece y desaparece sin animación.
 
-En **Música**, **Escritorio** y **Escritorio 2**, la barra superior deja espacio al contenido.
+También con «Esconder solas», en **Música**, **Escritorio** y **Escritorio 2** la barra
+superior deja espacio al contenido.
 Los accesos a edición del escritorio, cambio de conexión y video flotante aparecen dentro
 de la vista cuando están disponibles. El resto de las pestañas conserva la barra superior.
 En horizontal, el fondo llega a ambos extremos y los controles se apartan del recorte
