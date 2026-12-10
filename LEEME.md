@@ -90,14 +90,18 @@ cambio se guarda en `config.json` y se aplica al momento, sin reiniciar:
   **abrir** una dirección web, un programa, un archivo o una carpeta (con los botones
   «Elegir archivo…» / «Elegir carpeta…» lo buscas en Windows), ejecutar una **macro** (hasta
   40 pasos: teclas, escribir un texto, esperar, abrir) o una acción de **sistema** (apagar la
-  pantalla, hibernar). Además: grupo, color y «pedir confirmación». Si algo está mal escrito,
+  pantalla, hibernar). Además: **icono** (eliges un dibujo de la rejilla, lo dejas en
+  *Automático* o escribes un emoji propio), grupo, color y «pedir confirmación». En el
+  celular, *Ajustes* decide si los botones usan los colores del tema o los tuyos, y si se ve
+  el texto o solo los iconos. Si algo está mal escrito,
   el error sale bajo su campo y no se guarda nada. Los botones nunca se pueden cambiar desde
   el celular.
 - **Equipos**: nombre y perfil de cada celular (**Completo**, **Ligero** para equipos lentos
   o **Automático**) y **Olvidar**.
 - **Ajustes**: ciudad del **clima**, tiempo del **modo descanso** (1, 3, 5, 10 min o Nunca),
-  **abrir el panel al conectar** el celular, **letras** de las canciones y qué **disco** se
-  muestra en Sistema.
+  **abrir el panel al conectar** el celular, **letras** de las canciones, el botón
+  **«Abrir Spotify»** de la música del celular (apágalo si no usas Spotify) y qué **disco**
+  se muestra en Sistema.
 - **Discord**: el Client ID y el Client Secret (ver más abajo). El secreto se guarda en la PC
   y no se vuelve a mostrar.
 - **Claude** (solo si enciendes Claude Code, ver «Extras»): permisos desde el celular y
@@ -147,6 +151,10 @@ En la última pestaña del panel, **Ajustes**, eliges desde el celular:
 - **Superficie de las tarjetas**: Normal, Plana, Sin borde o Vidrio.
 - **Barras de uso** lisas o segmentadas, y **medidores** de CPU, RAM, GPU y disco como número
   con barra o como anillo. Las barras y los anillos se ponen ámbar desde 80 % y rojos desde 95 %.
+- **Botones de atajos**: colores del tema o personalizados, icono con texto o solo iconos.
+- **Pantalla limpia (solo widgets)**: quita la barra de arriba y las pestañas para que el
+  Escritorio llene la pantalla. Para volver, mantén presionado el Escritorio y elige
+  «Mostrar barras» (ahí mismo están Editar escritorio, Ajustes y las demás páginas).
 
 Todo se guarda solo en `preferencias.json`.
 
@@ -240,7 +248,8 @@ Variables de entorno que entiende `server.js`:
 | `PANEL_SIN_ADB=1` | No ejecuta adb: ningún celular se conecta ni se le abre Chrome. |
 | `PANEL_SIN_NAVEGADOR=1` | No abre el navegador de la PC en el primer arranque. |
 | `PANEL_SIN_AUXILIAR=1` | No arranca `worker.ps1` (sin teclas, música, procesos ni video flotante). |
-| `PANEL_PRUEBA=1` | Las tres anteriores a la vez. |
+| `PANEL_SIN_LANZAR=1` | El botón «Abrir Spotify» no abre nada: solo responde qué haría. |
+| `PANEL_PRUEBA=1` | Las cuatro anteriores a la vez. |
 | `PANEL_WIFI_LOCAL=1` | El servidor HTTPS del Wi-Fi escucha también en `127.0.0.1` (para probarlo por el cable: `adb reverse tcp:8766 tcp:8766`). |
 | `PANEL_VENTANA=1` | Abre la ventanita al arrancar (lo pone `iniciar.cmd`; con `node server.js` a secas no se abre). |
 | `PANEL_PRUEBA_CARPETA=<ruta>` | «Agregar…» y «Elegir carpeta…» usan esa carpeta en vez de abrir el selector de Windows. |

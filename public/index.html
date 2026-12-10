@@ -403,18 +403,42 @@
     touch-action: manipulation;
   }
   button:active, button.pulsado { transform: scale(.95); background: var(--pulsado); }
-  .boton { aspect-ratio: 1; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 8px; padding: 8px; }
-  .boton .ico { font-size: calc(30px * var(--e)); line-height: 1; }
-  .boton .txt { font-size: calc(13px * var(--e)); color: var(--tenue); text-align: center; }
+  /* Iconos de línea (iconos.js, incrustados por el servidor): solo trazo, del color del texto
+     que los rodea, y del tamaño de su letra. */
+  svg.ic { display: block; flex: none; width: 1em; height: 1em; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
+  /* Botones de atajos: el icono grande arriba (del color de acento del tema) y su texto chico
+     debajo. La superficie es la de cualquier botón del tema. Ajustes › Botones de atajos decide
+     si cada uno usa su "color" de config.json (data-bcolor: solo tiñe el icono y el borde), si
+     se ve el texto (data-btexto) y si los emojis se cambian por su dibujo (data-bicono). */
+  .boton { aspect-ratio: 1; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 8px; padding: 8px; min-width: 0; }
+  .boton .ico { display: grid; place-items: center; font-size: calc(30px * var(--e)); line-height: 1; color: var(--acento); }
+  .boton .ico.emoji { color: inherit; }
+  .boton .txt { max-width: 100%; font-size: calc(13px * var(--e)); line-height: 1.2; color: var(--tenue); text-align: center; overflow: hidden; }
   .boton { position: relative; }
-  .boton.con-color { border-color: color-mix(in srgb, var(--c) 55%, var(--borde)); background: color-mix(in srgb, var(--c) 16%, var(--tarjeta)); }
-  .boton.con-color .txt { color: color-mix(in srgb, var(--c) 35%, var(--texto)); }
+  :root[data-bcolor="propios"] .boton.con-color { border-color: color-mix(in srgb, var(--c) 45%, var(--borde)); }
+  :root[data-bcolor="propios"] .boton.con-color .ico { color: var(--c); }
+  :root[data-btexto="oculto"] .boton .txt { display: none; }
+  :root[data-btexto="oculto"] .boton .ico { font-size: calc(36px * var(--e)); }
+  :root[data-btexto="oculto"] .botones { grid-template-columns: repeat(auto-fill, minmax(72px, 1fr)); }
   .boton.armado { border-color: var(--urgente); background: color-mix(in srgb, var(--urgente) 22%, var(--tarjeta)); }
-  .boton.armado .txt { color: var(--urgente); }
+  .boton.armado .txt, .boton.armado .ico, :root[data-bcolor="propios"] .boton.armado .ico { color: var(--urgente); }
   .boton.corriendo { opacity: .55; }
   .boton.corriendo::after { content: ''; position: absolute; top: 8px; right: 8px; width: 12px; height: 12px; border-radius: 50%;
     border: 2px solid var(--tenue); border-top-color: transparent; animation: girar .7s linear infinite; }
-  .boton .marca-macro { position: absolute; top: 6px; left: 8px; font-size: calc(11px * var(--e)); color: var(--tenue); opacity: .7; }
+  .boton .marca-macro { position: absolute; top: 6px; left: 7px; font-size: calc(12px * var(--e)); color: var(--tenue); opacity: .75; }
+  /* «Abrir Spotify» (en la PC), junto a los controles de la música. Con algo sonando es un botón
+     chico, solo el icono; sin nada sonando (.sin-musica) ocupa su propia fila, con su nombre.
+     Solo existe si la PC lo permite ("musica": { "botonSpotify" } → html.con-spotify). */
+  :root { --spotify: #1ed760; }
+  :root[data-tema="claro"] { --spotify: #12853b; }
+  .controles .abrir-spotify { display: none; gap: 8px; padding: 0 8px; min-width: 0; }
+  html.con-spotify .controles { grid-template-columns: 1fr 1.4fr 1fr calc(52px * var(--e)); }
+  html.con-spotify .controles .abrir-spotify { display: flex; }
+  .controles .abrir-spotify svg { fill: none; stroke: var(--spotify); }
+  .abrir-spotify span { display: none; min-width: 0; font-size: calc(15px * var(--e)); font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  html.con-spotify .sin-musica .controles { grid-template-columns: 1fr 1.4fr 1fr; }
+  .sin-musica .controles .abrir-spotify { grid-column: 1 / -1; border-color: var(--spotify); }
+  .sin-musica .abrir-spotify span { display: block; }
   @keyframes girar { to { transform: rotate(360deg); } }
   .grupo-titulo { font-size: calc(12px * var(--e)); font-weight: 600; letter-spacing: .08em; text-transform: uppercase; color: var(--tenue); margin: 16px 2px 8px; }
   #botones > .grupo:first-child .grupo-titulo { margin-top: 4px; }
@@ -632,6 +656,30 @@
   .pestanas button:last-child { margin-right: auto; }
   .pestanas button.activa { color: var(--texto); background: var(--pestana-activa); }
 
+  /* ---------- Pantalla limpia (Ajustes › solo widgets) ---------- */
+  /* Sin la barra de arriba ni las pestañas: el Escritorio llena la pantalla (el relleno de
+     <body> sigue apartando el recorte de la cámara). Mantener presionado el Escritorio abre la
+     hoja de opciones (#hojaLimpia). En las demás páginas queda una franja mínima arriba para
+     volver; va fija (y las páginas le dejan sitio) para que nada salte al deslizar entre páginas. */
+  body.limpio .barra, body.limpio .pestanas { display: none; }
+  .barra-limpia { display: none; position: fixed; z-index: 11; align-items: center; gap: 8px; height: 44px;
+    top: calc(env(safe-area-inset-top) + 4px); left: calc(env(safe-area-inset-left) + 10px); right: calc(env(safe-area-inset-right) + 10px);
+    top: calc(max(env(safe-area-inset-top), var(--app-recorte-sup, 0px)) + 4px);
+    left: calc(max(env(safe-area-inset-left), var(--app-recorte-izq, 0px)) + 10px);
+    right: calc(max(env(safe-area-inset-right), var(--app-recorte-der, 0px)) + 10px); }
+  body.limpio:not(.editando):not([data-pagina="escritorio"]):not([data-pagina="escritorio2"]) .barra-limpia { display: flex; }
+  body.limpio .pagina:not(.pagina-e) { padding-top: 54px; }
+  .barra-limpia button { flex: none; display: flex; align-items: center; gap: 6px; height: 40px; min-width: 44px; padding: 0 14px; border-radius: 999px; font-size: calc(14px * var(--e)); color: var(--texto-2); }
+  .barra-limpia button svg { font-size: 18px; }
+  .barra-limpia span { flex: 1; min-width: 0; text-align: center; color: var(--muy-tenue); font-size: calc(13px * var(--e)); letter-spacing: .08em; text-transform: uppercase; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .hoja-limpia { width: min(560px, 100%); }
+  .hoja-limpia .e-opciones button svg { color: var(--acento); }
+  .hl-titulo { grid-column: 1 / -1; margin: 8px 2px 0; font-size: calc(12px * var(--e)); letter-spacing: .08em; text-transform: uppercase; color: var(--muy-tenue); font-weight: 600; }
+  .hl-nota { margin-top: 10px; color: var(--muy-tenue); font-size: calc(12px * var(--e)); text-align: center; }
+  .e-vacio button { display: inline-flex; align-items: center; gap: 8px; min-height: 48px; margin-top: 14px; padding: 0 20px; font-size: calc(15px * var(--e)); font-weight: 600; color: var(--texto); }
+  .e-vacio button svg { color: var(--acento); font-size: 20px; }
+  .aj-nota { text-align: left; margin-top: 8px; }
+
   .aviso {
     position: fixed; left: 50%; bottom: 80px; transform: translate(-50%, 20px); opacity: 0;
     background: var(--peligro-fondo); color: var(--peligro-texto); border: 1px solid var(--peligro-borde); padding: 10px 16px; border-radius: 12px;
@@ -705,10 +753,28 @@
   .w-p-botones .principal { flex: 1; max-width: 170px; }
   @container (max-height: 95px) { .w-p-fase { display: none; } }
 
-  .w-b-rejilla { flex: 1; min-height: 0; display: grid; grid-template-columns: repeat(auto-fit, minmax(64px, 1fr)); grid-auto-rows: minmax(52px, 1fr); gap: 6px; overflow-y: auto; scrollbar-width: none; }
+  .w-b-rejilla { flex: 1; min-height: 0; display: grid; grid-template-columns: repeat(auto-fit, minmax(64px, 1fr)); grid-auto-rows: minmax(min-content, 1fr); gap: 6px; overflow-y: auto; scrollbar-width: none; }
   .w-botones .boton { aspect-ratio: auto; width: auto; height: auto; min-height: 52px; padding: 4px; gap: 3px; }
-  .w-botones .boton .ico { font-size: clamp(18px, 22cqh, 30px); }
-  .w-botones .boton .txt { font-size: calc(11px * var(--e)); line-height: 1.15; }
+  .w-botones .boton .ico { font-size: clamp(18px, 22cqh, 26px); }
+  .w-botones .boton .txt { flex: none; font-size: calc(11px * var(--e)); line-height: 1.15; }
+  :root[data-btexto="oculto"] .w-b-rejilla { grid-template-columns: repeat(auto-fit, minmax(48px, 1fr)); }
+  :root[data-btexto="oculto"] .w-botones .boton { min-height: 44px; }
+  :root[data-btexto="oculto"] .w-botones .boton .ico { font-size: clamp(22px, 30cqh, 40px); }
+  .w-botones .boton .marca-macro { top: 3px; left: 4px; font-size: 10px; }
+
+  /* Música en el widget sin nada sonando: «Abrir Spotify» va al lado de reproducir, no debajo. */
+  html.con-spotify .w-musica.sin-musica .controles { grid-template-columns: 1fr 2.6fr; }
+  html.con-spotify .w-musica.sin-musica .controles :is([data-boton="musica:prev"], [data-boton="musica:next"]) { display: none; }
+  .w-musica.sin-musica .controles .abrir-spotify { grid-column: auto; }
+  .w-musica .abrir-spotify span { font-size: calc(13px * var(--e)); }
+
+  /* Estado: lo que dice la barra de arriba (conexión con la PC, batería del equipo, la vía y el
+     aviso del video flotante), para la pantalla limpia. Cabe en una sola fila de la cuadrícula. */
+  .w-estado { flex-direction: row; flex-wrap: wrap; align-items: center; align-content: center; justify-content: center; gap: 2px 14px; padding-top: 2px; padding-bottom: 2px; }
+  .w-estado .conexion { padding-bottom: 0; white-space: nowrap; }
+  .w-estado .bateria { white-space: nowrap; }
+  .w-estado .modo-chip { min-width: 0; min-height: 30px; margin: 0; padding: 0 12px; font-size: calc(13px * var(--e)); white-space: nowrap; }
+  .w-estado .esp-chip { min-height: 30px; padding: 4px 12px; }
 
   .w-bateria { align-items: center; justify-content: center; gap: 4px; text-align: center; }
   .w-b-nivel { display: flex; align-items: center; gap: 8px; font-size: clamp(20px, min(34cqh, 20cqw), 64px); font-weight: 600; font-variant-numeric: tabular-nums; line-height: 1.1; }
@@ -862,6 +928,7 @@
   @media (orientation: landscape) {
     .ajustes { grid-template-columns: 1fr 1fr; }
     .barra { padding: 8px 22px 2px; align-items: center; }
+    :root[data-btexto="oculto"] .grupo .boton { width: calc(84px * var(--e)); height: calc(76px * var(--e)); }
     .barra > div:first-child { display: flex; align-items: baseline; gap: 14px; }
     .hora { font-size: calc(34px * var(--e)); }
     .fecha { margin-top: 0; }
@@ -1023,11 +1090,8 @@
     :root[data-tema="neumorfismo"] { --ok-fondo: #384a47; --espera-fondo: #4b463d; --urgente-fondo: #4d413c; --urgente-borde: #8a634c; --urgente-texto: #f9b58b; --peligro-fondo: #4d3a3f; --peligro-borde: #844e51; --peligro-texto: #f89a9a; --si-fondo: #3a4d4a; --si-borde: #507c6b; --si-texto: #9adfc1; }
     :root[data-tema="grafito"] { --ok-fondo: #2c3e3b; --espera-fondo: #3f3b33; --urgente-fondo: #433530; --urgente-borde: #845840; --urgente-texto: #f9af82; --peligro-fondo: #432e32; --peligro-borde: #7d4144; --peligro-texto: #f98f8f; --si-fondo: #2d423e; --si-borde: #43725f; --si-texto: #91d9b8; }
     :root[data-tema="claro"] { --ok-fondo: #d9ebe4; --espera-fondo: #eee6d6; --urgente-fondo: #f6e3d8; --urgente-borde: #e4b291; --urgente-texto: #98440f; --peligro-fondo: #f7dede; --peligro-borde: #eba8a8; --peligro-texto: #9b292a; --si-fondo: #d4e8e0; --si-borde: #93c6b3; --si-texto: #116445; }
-    /* Botones con color: el tinte se pinta con una capa semitransparente encima de la tarjeta. */
-    .boton.con-color { border-color: var(--c); background: var(--tarjeta); overflow: hidden; }
-    .boton.con-color::before { content: ''; position: absolute; left: 0; top: 0; right: 0; bottom: 0; background: var(--c); opacity: .16; pointer-events: none; }
-    .boton.con-color .txt { color: var(--texto-2); }
-    .boton.con-color .ico, .boton.con-color .txt { position: relative; }
+    /* Botones con color propio: sin mezcla, el borde toma el color tal cual. */
+    :root[data-bcolor="propios"] .boton.con-color { border-color: var(--c); }
     .boton.armado { border-color: var(--urgente); background: var(--urgente-fondo); }
     .clima-chip.esp-chip { border-color: var(--acento); }
     .respira-circulo { background: radial-gradient(circle, var(--acento), transparent 70%); border-color: var(--acento); opacity: .3; }
@@ -1048,7 +1112,8 @@
     .w-letra-caja.letra p { font-size: clamp(13px, calc(9 * var(--cqh, 1px)), 22px); }
     .w-c-hoy { font-size: clamp(22px, min(calc(34 * var(--cqh, 1px)), calc(22 * var(--cqw, 2px))), 64px); }
     .w-p-tiempo { font-size: clamp(22px, min(calc(36 * var(--cqh, 1px)), calc(26 * var(--cqw, 2px))), 84px); }
-    .w-botones .boton .ico { font-size: clamp(18px, calc(22 * var(--cqh, 1px)), 30px); }
+    .w-botones .boton .ico { font-size: clamp(18px, calc(22 * var(--cqh, 1px)), 26px); }
+    :root[data-btexto="oculto"] .w-botones .boton .ico { font-size: clamp(22px, calc(30 * var(--cqh, 1px)), 40px); }
     .w-b-nivel { font-size: clamp(20px, min(calc(34 * var(--cqh, 1px)), calc(20 * var(--cqw, 2px))), 64px); }
     .en-ciclo b { font-size: clamp(18px, min(calc(34 * var(--cqh, 1px)), calc(20 * var(--cqw, 2px))), 60px); }
     .w-metrica.cq-h105 .detalle { display: none; }
@@ -1080,6 +1145,12 @@
     <div id="conexion" class="conexion"><span class="punto"></span><span id="conexionTexto">Conectando…</span></div>
   </div>
 </header>
+<!-- Pantalla limpia: lo único que queda arriba, y solo fuera del Escritorio. -->
+<div id="barraLimpia" class="barra-limpia">
+  <button id="blEscritorio" type="button"></button>
+  <span id="blNombre"></span>
+  <button type="button" data-menu-limpio aria-label="Opciones del panel"></button>
+</div>
 
 <main id="paginas" class="paginas">
   <section class="pagina pagina-e" data-id="escritorio" data-nombre="Escritorio">
@@ -1142,7 +1213,7 @@
   <section class="pagina" data-id="musica" data-nombre="Música">
     <div class="mg-fondo"></div>
     <div class="musica-grande">
-      <div class="mg-info">
+      <div class="mg-info sin-musica">
         <div id="mgTitulo" class="mg-titulo">Nada sonando</div>
         <div id="mgArtista" class="mg-artista"></div>
         <div class="mg-barra"><i id="mgProgreso"></i></div>
@@ -1151,6 +1222,7 @@
           <button data-boton="musica:prev" aria-label="Anterior"><svg viewBox="0 0 24 24"><path d="M6 5h2v14H6zM20 5v14L9.5 12z"/></svg></button>
           <button data-boton="musica:play_pause" class="principal" aria-label="Reproducir o pausar"><svg viewBox="0 0 24 24"><path class="icono-play" d="M7 4.5v15L19.5 12z"/></svg></button>
           <button data-boton="musica:next" aria-label="Siguiente"><svg viewBox="0 0 24 24"><path d="M16 5h2v14h-2zM4 5v14l10.5-7z"/></svg></button>
+          <span data-pon-spotify></span>
         </div>
       </div>
       <div id="letra" class="letra"><p class="letra-estado">Pon música en la PC</p></div>
@@ -1159,12 +1231,13 @@
 
   <section class="pagina" data-id="control" data-nombre="Control">
     <p class="nota sl-nota">Solo lectura: este equipo entra por la red local y no puede controlar la PC.</p>
-    <article class="tarjeta musica">
+    <article class="tarjeta musica sin-musica">
       <div class="info"><div id="musicaTitulo" class="t">Nada sonando</div><div id="musicaArtista" class="a"></div></div>
       <div class="controles">
         <button data-boton="musica:prev" aria-label="Anterior"><svg viewBox="0 0 24 24"><path d="M6 5h2v14H6zM20 5v14L9.5 12z"/></svg></button>
         <button data-boton="musica:play_pause" class="principal" id="botonPlay" aria-label="Reproducir o pausar"><svg viewBox="0 0 24 24"><path id="iconoPlay" d="M7 4.5v15L19.5 12z"/></svg></button>
         <button data-boton="musica:next" aria-label="Siguiente"><svg viewBox="0 0 24 24"><path d="M16 5h2v14h-2zM4 5v14l10.5-7z"/></svg></button>
+        <span data-pon-spotify></span>
       </div>
     </article>
     <div id="botones"></div>
@@ -1261,11 +1334,20 @@
         <div id="ajBarras" class="modos"></div>
         <h4>Medidores de CPU, RAM, GPU y disco</h4>
         <div id="ajMedidores" class="modos"></div>
+        <h4>Botones de atajos: colores</h4>
+        <div id="ajBotColor" class="modos"></div>
+        <h4>Botones de atajos: texto</h4>
+        <div id="ajBotTexto" class="modos"></div>
+        <h4>Botones de atajos: emojis de la PC</h4>
+        <div id="ajBotIcono" class="modos"></div>
         <h4>Escritorio</h4>
         <div class="aj-fila">
           <button id="ajEditar">✎ Editar escritorio</button>
           <button id="ajRestablecer">Restablecer diseño</button>
         </div>
+        <h4>Pantalla limpia (solo widgets)</h4>
+        <div id="ajLimpio" class="modos"><button data-limpio="0">Con barras</button><button data-limpio="1">Solo widgets</button></div>
+        <p class="nota aj-nota">Quita la barra de arriba y las pestañas: todo va en los widgets del Escritorio. Para volver, mantén presionado el Escritorio y elige «Mostrar barras».</p>
         <h4>Video flotante de la PC (imagen con imagen)</h4>
         <div id="ajEspejo" class="modos"><button data-auto="1">Abrir solo</button><button data-auto="0">Solo avisar</button></div>
         <h4>Esconder la ventana flotante en la PC mientras se ve en el celular</h4>
@@ -1299,6 +1381,12 @@
     <div id="eOpciones" class="e-opciones"></div>
   </div>
 </div>
+<div id="hojaLimpia" class="e-lista oculto">
+  <div class="e-hoja hoja-limpia">
+    <div class="e-cabeza"><b>Panel</b><button id="hlCerrar" aria-label="Cerrar">✕</button></div>
+    <div id="hlOpciones" class="e-opciones"></div>
+  </div>
+</div>
 <div id="aviso" class="aviso"></div>
 <div id="reproductor" class="reproductor oculto">
   <video id="repVideo" controls playsinline></video>
@@ -1325,6 +1413,7 @@
 <div id="avisos" class="avisos"></div>
 
 <script type="application/json" id="inicio">{{INICIO}}</script>
+<script type="application/json" id="iconos">{{ICONOS}}</script>
 <script>
 'use strict';
 const TOKEN = document.querySelector('meta[name=token]').content;
@@ -1332,6 +1421,10 @@ const TOKEN = document.querySelector('meta[name=token]').content;
 const INICIO = JSON.parse(document.getElementById('inicio').textContent);
 let prefs = INICIO.prefs;
 const $ = (s) => document.querySelector(s);
+// Iconos de línea (iconos.js de la PC, incrustados al servir la página): ICONOS[nombre] = { n:
+// etiqueta, d: interior del <svg> }; EMOJI_ICONO dice qué dibujo equivale a cada emoji conocido.
+const { iconos: ICONOS, emoji: EMOJI_ICONO } = JSON.parse(document.getElementById('iconos').textContent);
+const svgIcono = (nombre) => `<svg class="ic" viewBox="0 0 24 24" aria-hidden="true">${(ICONOS[nombre] || ICONOS.generico).d}</svg>`;
 
 // ---------- Equipo y perfil ----------
 // La PC abre el panel con ?equipo=<serie> y, si ese equipo tiene perfil en config.json, lo manda
@@ -1374,7 +1467,7 @@ if (INICIO.configurar) document.getElementById('ajConfigurar').textContent = INI
 const PAGINAS_SIN_RED = ['camara', 'videos']; // necesitan rutas que por la red no existen
 document.documentElement.classList.toggle('solo-lectura', SOLO_LECTURA);
 if (SOLO_LECTURA) {
-  const CONTROLES_PC = '[data-boton], [data-cerrar], [data-permiso], [data-av-outfit], [data-av-pieza], [data-discord], [data-hdr], [data-energia], #eEditar, #espChip, .ajustes button, .barra-edicion button';
+  const CONTROLES_PC = '[data-boton], [data-spotify], [data-cerrar], [data-permiso], [data-av-outfit], [data-av-pieza], [data-discord], [data-hdr], [data-energia], #eEditar, #espChip, .ajustes button, .barra-edicion button';
   document.addEventListener('click', (e) => {
     if (!e.target.closest || !e.target.closest(CONTROLES_PC)) return;
     e.preventDefault(); e.stopImmediatePropagation();
@@ -1562,6 +1655,7 @@ function marcarPestana() {
   if (b && nav.scrollWidth > nav.clientWidth && id !== document.body.dataset.pagina) nav.scrollTo({ left: b.offsetLeft - (nav.clientWidth - b.offsetWidth) / 2, behavior: 'smooth' });
   const cambio = id !== document.body.dataset.pagina;
   document.body.dataset.pagina = id;
+  if (cambio) { cancelarPulsacion(); $('#blNombre').textContent = NOMBRE_PAGINA[id] || ''; }
   if (ESCRITORIOS[id]) activarEscritorio(id);
   guardarLocal('paginaId', id);
   if (cambio) sincronizarEspejo(); // el widget de video solo transmite con el Escritorio a la vista
@@ -1731,19 +1825,21 @@ function pintarSistema(s) {
   pintarBateria(s.bateriaCel);
 }
 
-// Batería del celular: ícono, porcentaje y temperatura (rojo desde 40 °C).
-function pintarBateria(b) {
-  const el = $('#bateria');
-  if (!b || !Number.isFinite(b.nivel)) { el.innerHTML = ''; return; }
+// Batería del celular: ícono, porcentaje y temperatura (rojo desde 40 °C). La pintan la barra de
+// arriba (#bateria) y el widget Estado, los dos con ponerBateria.
+function ponerBateria(el, b) {
+  if (!b || !Number.isFinite(b.nivel)) { if (el._bateria !== '') { el._bateria = ''; el.innerHTML = ''; } return; }
   const ancho = Math.max(1, Math.round(b.nivel / 100 * 16));
   const color = b.nivel <= 20 ? 'var(--alerta)' : b.cargando ? 'var(--activo)' : 'currentColor';
   const conTemp = Number.isFinite(b.temp); // la batería leída por el propio Chrome no trae temperatura
   el.classList.toggle('caliente', conTemp && b.temp >= 40);
-  el.innerHTML = `<svg viewBox="0 0 22 12"><rect x=".5" y=".5" width="19" height="11" rx="2.5" fill="none" stroke="currentColor"/>
+  const html = `<svg viewBox="0 0 22 12"><rect x=".5" y=".5" width="19" height="11" rx="2.5" fill="none" stroke="currentColor"/>
     <rect x="20" y="4" width="1.5" height="4" rx=".75" fill="currentColor"/><rect x="2" y="2" width="${ancho}" height="8" rx="1.2" fill="${color}"/></svg>
     <span>${b.nivel}%${b.cargando ? ' ⚡' : ''}${conTemp ? ` · ${b.temp.toFixed(0)}°C` : ''}</span>`;
+  if (el._bateria !== html) { el._bateria = html; el.innerHTML = html; }
   el.title = b.llena ? 'Llena' : b.cargando ? 'Cargando' : 'Sin cargar';
 }
+function pintarBateria(b) { ponerBateria($('#bateria'), b); }
 
 // ---------- Sesiones de Claude Code ----------
 let sesiones = [];
@@ -1850,6 +1946,8 @@ function pintarMusica(m) {
   const url = urlPortada();
   if (url) new Image().src = url; // se descarga ya; las capas la toman de la caché
   document.querySelectorAll('.tarjeta.musica, .mg-info, .w-musica').forEach((el) => ponerPortada(el, 'con-portada'));
+  // Sin sesión de música en la PC, «Abrir Spotify» pasa de botón chico a botón grande.
+  document.querySelectorAll('.tarjeta.musica, .mg-info').forEach((el) => el.classList.toggle('sin-musica', !m));
   const pag = document.querySelector('.pagina[data-id="musica"]');
   if (pag) ponerPortada(pag, 'con-fondo');
 }
@@ -1914,13 +2012,46 @@ setInterval(() => {
   seguirLetra($('#letra'));
 }, LIGERO ? 500 : 250);
 
+// ---------- «Abrir Spotify» en la PC ----------
+// El botón va con los controles de la música (pestañas Música y Control, y el widget). La PC
+// decide si existe (evento "config": spotify) y qué lanza; de aquí solo sale la orden.
+const BOTON_SPOTIFY = `<button class="abrir-spotify" data-spotify aria-label="Abrir Spotify en la PC">${svgIcono('spotify')}<span>Abrir Spotify</span></button>`;
+for (const hueco of document.querySelectorAll('[data-pon-spotify]')) hueco.outerHTML = BOTON_SPOTIFY;
+let spotifyOcupado = false;
+document.addEventListener('click', async (e) => {
+  const b = e.target.closest && e.target.closest('[data-spotify]');
+  if (!b || spotifyOcupado || E.editando) return;
+  navigator.vibrate?.(12);
+  spotifyOcupado = true;
+  b.classList.add('pulsado');
+  try {
+    const r = await fetch('/api/spotify/abrir', { method: 'POST', headers: { 'X-Panel-Token': TOKEN } });
+    const d = await r.json().catch(() => ({}));
+    if (!r.ok) aviso(d.error || `Error ${r.status}`, 4000);
+    else aviso(d.yaAbierto ? 'Spotify ya estaba abierto: va al frente en la PC' : 'Abriendo Spotify en la PC…', 3500);
+  } catch { aviso('Sin conexión con la PC'); }
+  finally { spotifyOcupado = false; b.classList.remove('pulsado'); }
+});
+
 // ---------- Botones ----------
 let botonesLista = [];
+// El icono de un botón. "icono" de config.json puede ser el nombre de un icono de línea, un emoji
+// (se cambia por su dibujo equivalente si hay uno y Ajustes dice «Iconos del tema»; si no, se ve
+// tal cual) o faltar: entonces vale "auto", el que la PC dedujo de lo que hace el botón.
+function iconoBoton(b) {
+  const crudo = String(b.icono || '').trim();
+  if (Object.hasOwn(ICONOS, crudo)) return `<span class="ico">${svgIcono(crudo)}</span>`;
+  if (crudo) {
+    const igual = prefs.botonesIcono === 'emoji' ? '' : EMOJI_ICONO[crudo.replace(/️/g, '')];
+    return igual && Object.hasOwn(ICONOS, igual) ? `<span class="ico">${svgIcono(igual)}</span>` : `<span class="ico emoji">${esc(crudo)}</span>`;
+  }
+  return `<span class="ico">${svgIcono(b.auto)}</span>`;
+}
 const htmlBoton = (b) => `
-    <button class="boton${b.color ? ' con-color' : ''}" data-boton="${esc(b.id)}"
+    <button class="boton${b.color ? ' con-color' : ''}" data-boton="${esc(b.id)}" aria-label="${esc(b.texto || b.id)}"
       ${b.color ? `style="--c:${esc(b.color)}"` : ''} ${b.confirmar ? 'data-confirmar' : ''} ${b.macro ? 'data-macro' : ''}>
-      ${b.macro ? '<span class="marca-macro" aria-hidden="true">⚡</span>' : ''}
-      <span class="ico">${esc(b.icono || '•')}</span><span class="txt">${esc(b.texto || b.id)}</span>
+      ${b.macro ? `<span class="marca-macro" aria-hidden="true">${svgIcono('rayo')}</span>` : ''}
+      ${iconoBoton(b)}<span class="txt">${esc(b.texto || b.id)}</span>
     </button>`;
 function pintarBotones(lista) {
   botonesLista = lista || [];
@@ -2422,7 +2553,8 @@ function sincronizarEspejo() {
     flujoEspejo(img, enEscritorio && r.height > 0 && r.bottom > marco.top && r.top < marco.bottom && n++ < 2);
   }
   espejo.viendose = visible && (espejo.abierto || n > 0);
-  $('#espChip').classList.toggle('oculto', !espejo.disponible || espejo.abierto);
+  const sinChip = !espejo.disponible || espejo.abierto;
+  if ($('#espChip').classList.contains('oculto') !== sinChip) { $('#espChip').classList.toggle('oculto', sinChip); emitir('conexion'); } // el widget Estado lo repite
   $('#espPC').classList.toggle('oculto', !prefs.espejoEsconder);
   $('#espPC').textContent = espejo.escondida ? 'Mostrar en la PC' : 'Esconder en la PC';
 }
@@ -2524,6 +2656,7 @@ function salirReposo() {
 function estadoConexion(ok) {
   $('#conexion').classList.toggle('conectado', ok);
   $('#conexionTexto').textContent = ok ? 'PC conectada' : 'Sin conexión';
+  emitir('conexion');
 }
 function conectar() {
   // "lento=1": la PC manda el sistema y los procesos menos seguido a los equipos ligeros.
@@ -2534,6 +2667,7 @@ function conectar() {
     descanso.minutos = Number(c.descansoMinutos) || 0;
     descanso.conFotos = Boolean(c.fotos);
     descanso.fotos = null;
+    document.documentElement.classList.toggle('con-spotify', Boolean(c.spotify));
     emitir('config');
   });
   // Después de pintar la pestaña, cada evento avisa a los widgets del Escritorio que lo usan.
@@ -2640,7 +2774,7 @@ const ponerHTML = (el, v) => { if (el && el._v !== v) { el._v = v; el.innerHTML 
 const CONTROLES_MUSICA = `<div class="controles">
   <button data-boton="musica:prev" aria-label="Anterior"><svg viewBox="0 0 24 24"><path d="M6 5h2v14H6zM20 5v14L9.5 12z"/></svg></button>
   <button data-boton="musica:play_pause" class="principal" aria-label="Reproducir o pausar"><svg viewBox="0 0 24 24"><path data-play d="M7 4.5v15L19.5 12z"/></svg></button>
-  <button data-boton="musica:next" aria-label="Siguiente"><svg viewBox="0 0 24 24"><path d="M16 5h2v14h-2zM4 5v14l10.5-7z"/></svg></button></div>`;
+  <button data-boton="musica:next" aria-label="Siguiente"><svg viewBox="0 0 24 24"><path d="M16 5h2v14h-2zM4 5v14l10.5-7z"/></svg></button>${BOTON_SPOTIFY}</div>`;
 const wMetrica = (id, nombre, icono, etiqueta) => ({
   nombre, icono, tam: [2, 3], eventos: ['sistema'], clase: 'w-metrica', estilo: `--c: var(--${id})`,
   html: () => `<div class="etiqueta"><span>${etiqueta}</span><span data-t></span></div>
@@ -2710,6 +2844,7 @@ const WIDGETS = {
       <div class="w-m-avance"><div class="mg-barra"><i></i></div><div class="mg-tiempos"><span></span><span></span></div></div>${CONTROLES_MUSICA}`,
     pintar(c) {
       ponerPortada(c, 'con-portada');
+      c.classList.toggle('sin-musica', !musica);
       poner(c.querySelector('.t'), musica?.titulo || 'Nada sonando');
       poner(c.querySelector('.a'), subMusica());
       const p = c.querySelector('[data-play]'), d = iconoMusica();
@@ -2820,6 +2955,26 @@ const WIDGETS = {
         poner(texto, espejo.disponible ? 'Toca para verlo a pantalla completa' : 'Pon un video en ventana flotante (imagen con imagen) en el navegador de la PC');
       }
       if (evento === 'inicio') sincronizarEspejo(); // widget recién creado: conecta su <img> si toca
+    },
+  },
+  // Lo que dice la barra de arriba, para la pantalla limpia: conexión con la PC, batería de este
+  // equipo, la vía (toca para cambiarla, igual que arriba) y el aviso del video flotante. No
+  // calcula nada: repite lo que ya tienen #conexion, #modoChip y #espChip.
+  estado: {
+    nombre: 'Estado (conexión y batería)', icono: '📶', tam: [4, 1], eventos: ['sistema', 'espejo', 'conexion'], clase: 'w-estado',
+    html: () => `<div class="conexion"><span class="punto"></span><span></span></div><div class="bateria"></div>
+      <button type="button" class="modo-chip" data-estado="via"></button><button type="button" class="clima-chip esp-chip oculto" data-estado="video"></button>`,
+    pintar(c) {
+      const [con, bat, via, video] = c.children;
+      con.classList.toggle('conectado', $('#conexion').classList.contains('conectado'));
+      poner(con.lastElementChild, $('#conexionTexto').textContent);
+      ponerBateria(bat, ultimoSistema?.bateriaCel);
+      const chip = $('#modoChip'), chipVideo = $('#espChip');
+      if (via.className !== chip.className) via.className = chip.className;
+      poner(via, chip.textContent);
+      via.setAttribute('aria-label', chip.getAttribute('aria-label') || '');
+      video.classList.toggle('oculto', chipVideo.classList.contains('oculto'));
+      poner(video, chipVideo.textContent);
     },
   },
   // El personaje 3D de avatar-harness, dibujado en el celular (ver la sección "Avatar").
@@ -3098,8 +3253,10 @@ function pintarUnEscritorio(clave) {
     if (CQ) CQ.observe(ins.cuerpo);
     try { def.pintar(ins.cuerpo, w, 'inicio'); } catch (e) { console.error('Widget', w.tipo, e); }
   }
-  if (!lista.length) rejillaE.innerHTML = '<p class="e-vacio">' + (clave === 'escritorio2' ? 'Este es tu segundo escritorio y está vacío.' : 'Tu escritorio está vacío.')
-    + '<br>Toca ✎ (arriba a la derecha) para agregar widgets.</p>';
+  // Vacío: dice cómo agregar widgets. En pantalla limpia no hay ✎: queda un botón que abre las opciones.
+  if (!lista.length) rejillaE.innerHTML = '<div class="e-vacio"><p>' + (clave === 'escritorio2' ? 'Este es tu segundo escritorio y está vacío.' : 'Tu escritorio está vacío.')
+    + (limpio() && !E.editando ? `<br>Mantén presionado aquí, o toca el botón, para agregar widgets.<br><button type="button" data-menu-limpio>${svgIcono('ajustes')}Opciones</button>`
+      : E.editando ? '<br>Toca «+ Agregar widget» (abajo) para poner el primero.' : '<br>Toca ✎ (arriba a la derecha) para agregar widgets.') + '</p></div>';
   rejillaE.style.gridTemplateRows = `repeat(${filasRejilla(lista)}, var(--fila, 48px))`;
 }
 
@@ -3160,6 +3317,89 @@ let temporizadorVista;
 for (const { pagina } of Object.values(ESCRITORIOS)) pagina.addEventListener('scroll', () => { clearTimeout(temporizadorVista); temporizadorVista = setTimeout(sincronizarEspejo, 250); }, { passive: true });
 // Tocar el widget del video flotante lo abre a pantalla completa.
 alEscritorio('click', (e) => { if (!E.editando && espejo.disponible && e.target.closest('.w-espejo')) abrirEspejo(); });
+// Widget Estado: sus dos botones hacen lo mismo que los de la barra de arriba.
+alEscritorio('click', (e) => {
+  const b = e.target.closest('[data-estado]');
+  if (!b || E.editando) return;
+  e.stopPropagation(); // que el clic no cierre la lista de vías que está por abrirse
+  if (b.dataset.estado === 'via') $('#modoChip').click(); else abrirEspejo();
+});
+
+// ---------- Pantalla limpia (solo widgets) ----------
+// Preferencia "soloWidgets": se esconden la barra de arriba y las pestañas (CSS: body.limpio) y
+// el Escritorio llena la pantalla. Lo que mostraba la barra está en widgets (Reloj, Clima,
+// Estado…). Para no quedarse sin salida:
+//   - mantener presionado (~0,6 s) el Escritorio, fuera de un botón, abre una hoja con Editar
+//     escritorio, Ajustes, Mostrar barras y las demás páginas;
+//   - un Escritorio vacío muestra un botón que abre esa misma hoja;
+//   - fuera del Escritorio queda una franja arriba (#barraLimpia) para volver y abrir la hoja.
+// En solo lectura la preferencia no se puede guardar: «Mostrar barras» vale solo para esta página.
+let barrasLocal = false;
+function limpio() { return Boolean(prefs.soloWidgets) && !barrasLocal; }
+const ICONO_PAGINA = { escritorio: 'casa', escritorio2: 'ventanas', sistema: 'grafica', procesos: 'terminal', claude: 'estrella', musica: 'musica',
+  control: 'teclado', enfoque: 'reloj', calma: 'suspender', camara: 'camara', videos: 'video', ajustes: 'engranaje' };
+// La hoja aparece bajo el dedo que la abrió: al levantarlo no debe elegir nada ni cerrarla. Solo
+// cuentan los toques que EMPIEZAN sobre la hoja ya abierta (hojaLista).
+let hojaLista = false;
+function cerrarHoja() { $('#hojaLimpia').classList.add('oculto'); }
+function abrirHoja(porPulsacion) {
+  cancelarPulsacion();
+  const actual = document.body.dataset.pagina;
+  const opcion = (dato, icono, texto) => `<button type="button" ${dato}><span>${svgIcono(icono)}</span><span>${esc(texto)}</span></button>`;
+  const otras = paginas.filter((p) => p.dataset.id !== actual && p.dataset.id !== 'ajustes');
+  $('#hlOpciones').innerHTML = (SOLO_LECTURA ? '' : opcion('data-hl="editar"', 'editar', 'Editar escritorio'))
+    + (actual === 'ajustes' ? '' : opcion('data-hl="ajustes"', 'engranaje', 'Ajustes'))
+    + opcion('data-hl="barras"', 'escritorio', SOLO_LECTURA ? 'Mostrar barras (solo aquí)' : 'Mostrar barras')
+    + (otras.length ? '<p class="hl-titulo">Ir a otra página</p>' + otras.map((p) => opcion(`data-hl-ir="${esc(p.dataset.id)}"`, ICONO_PAGINA[p.dataset.id] || 'generico', p.dataset.nombre)).join('') : '');
+  hojaLista = porPulsacion !== true;
+  $('#hojaLimpia').classList.remove('oculto');
+}
+function ponerLimpio() {
+  document.body.classList.toggle('limpio', limpio());
+  if (!limpio()) cerrarHoja();
+  // «‹ Escritorio» de la franja: lleva al primer escritorio visible (si no hay ninguno, no sale).
+  const primero = paginas.find((p) => ESCRITORIOS[p.dataset.id]);
+  $('#blEscritorio').classList.toggle('oculto', !primero);
+  if (primero) { $('#blEscritorio').dataset.ir = primero.dataset.id; $('#blEscritorio').innerHTML = `${svgIcono('casa')}<span>${esc(primero.dataset.nombre)}</span>`; }
+}
+document.querySelector('#barraLimpia [data-menu-limpio]').innerHTML = svgIcono('ajustes');
+$('#blEscritorio').onclick = () => irAPagina($('#blEscritorio').dataset.ir);
+document.addEventListener('click', (e) => { if (e.target.closest && e.target.closest('[data-menu-limpio]')) abrirHoja(false); });
+$('#hojaLimpia').addEventListener('pointerdown', () => { hojaLista = true; });
+$('#hojaLimpia').addEventListener('click', (e) => {
+  if (!hojaLista) return;
+  if (e.target === e.currentTarget || e.target.closest('#hlCerrar')) return cerrarHoja(); // el fondo o la ✕
+  const b = e.target.closest('[data-hl], [data-hl-ir]');
+  if (!b) return;
+  cerrarHoja();
+  if (b.dataset.hlIr) irAPagina(b.dataset.hlIr);
+  else if (b.dataset.hl === 'editar') entrarEdicion();
+  else if (b.dataset.hl === 'ajustes') irAPagina('ajustes');
+  else if (b.dataset.hl === 'barras') {
+    if (SOLO_LECTURA) barrasLocal = true; else prefs.soloWidgets = false;
+    ponerLimpio(); pintarEscritorio(); pintarAjustes(); guardarPrefs();
+    aviso('Barras a la vista. Se quitan otra vez en Ajustes › Pantalla limpia', 4500);
+  }
+});
+// Mantener presionado el Escritorio. No cuenta sobre un botón, un control o un video; se cancela
+// si el dedo se mueve (deslizar la página) o se levanta antes.
+let pulsacion = null;
+function cancelarPulsacion() { if (pulsacion) { clearTimeout(pulsacion.t); pulsacion = null; } }
+for (const { pagina } of Object.values(ESCRITORIOS)) {
+  pagina.addEventListener('pointerdown', (e) => {
+    cancelarPulsacion();
+    if (!limpio() || E.editando || e.button > 0 || !e.isPrimary) return;
+    if (e.target.closest('button, input, a, [data-boton], .w-espejo, .av-escena')) return;
+    pulsacion = { id: e.pointerId, x: e.clientX, y: e.clientY, t: setTimeout(() => { pulsacion = null; navigator.vibrate?.(20); abrirHoja(true); }, 600) };
+  });
+  pagina.addEventListener('pointermove', (e) => {
+    if (pulsacion && e.pointerId === pulsacion.id && Math.hypot(e.clientX - pulsacion.x, e.clientY - pulsacion.y) > 10) cancelarPulsacion();
+  });
+  for (const fin of ['pointerup', 'pointercancel', 'pointerleave']) pagina.addEventListener(fin, cancelarPulsacion);
+  pagina.addEventListener('scroll', cancelarPulsacion, { passive: true });
+  // En pantalla limpia, mantener presionado no debe abrir además el menú del navegador.
+  pagina.addEventListener('contextmenu', (e) => { if (limpio() && !E.editando) e.preventDefault(); });
+}
 $('#eEditar').onclick = entrarEdicion;
 $('#ajEditar').onclick = entrarEdicion;
 $('#eListo').onclick = salirEdicion;
@@ -3558,6 +3798,10 @@ const APARIENCIA = [
   { clave: 'superficie', dato: 'superficie', normal: 'normal', caja: '#ajSuperficies', opciones: [{ id: 'normal', nombre: 'Normal' }, { id: 'plana', nombre: 'Plana' }, { id: 'sinborde', nombre: 'Sin borde' }, { id: 'vidrio', nombre: 'Vidrio' }] },
   { clave: 'barras', dato: 'barras', normal: 'tema', caja: '#ajBarras', opciones: [{ id: 'tema', nombre: 'Las del tema' }, { id: 'lisas', nombre: 'Lisas' }, { id: 'segmentos', nombre: 'Segmentadas' }] },
   { clave: 'medidor', dato: 'medidor', normal: 'barra', caja: '#ajMedidores', opciones: [{ id: 'barra', nombre: 'Número y barra' }, { id: 'anillo', nombre: 'Anillo' }] },
+  // Botones de atajos (ver "Botones" en el CSS). "repintar": el HTML de cada botón cambia, no solo su CSS.
+  { clave: 'botonesColor', dato: 'bcolor', normal: 'tema', caja: '#ajBotColor', opciones: [{ id: 'tema', nombre: 'Del tema' }, { id: 'propios', nombre: 'Personalizados' }] },
+  { clave: 'botonesTexto', dato: 'btexto', normal: 'visible', caja: '#ajBotTexto', opciones: [{ id: 'visible', nombre: 'Icono y texto' }, { id: 'oculto', nombre: 'Solo iconos' }] },
+  { clave: 'botonesIcono', dato: 'bicono', normal: 'tema', caja: '#ajBotIcono', repintar: true, opciones: [{ id: 'tema', nombre: 'Iconos del tema' }, { id: 'emoji', nombre: 'Emojis tal cual' }] },
 ];
 function aplicarApariencia() {
   const raiz = document.documentElement;
@@ -3583,6 +3827,7 @@ function pintarAjustes() {
   }
   for (const b of $('#ajEspejo').children) b.classList.toggle('sel', (b.dataset.auto === '1') === prefs.espejoAuto);
   for (const b of $('#ajEsconder').children) b.classList.toggle('sel', (b.dataset.esc === '1') === prefs.espejoEsconder);
+  for (const b of $('#ajLimpio').children) b.classList.toggle('sel', (b.dataset.limpio === '1') === Boolean(prefs.soloWidgets));
   if (LIGERO) {
     $('#ajEquipo').classList.remove('oculto');
     $('#ajEquipo').textContent = `${EQUIPO.nombre || 'Este equipo'} usa el perfil ligero (${MOTIVO_LIGERO}): ${INICIO.avatar ? 'sin avatar 3D y ' : ''}el widget del video flotante no transmite (el video sí se abre a pantalla completa).`;
@@ -3637,8 +3882,18 @@ for (const a of APARIENCIA) {
     const b = e.target.closest(`button[data-${a.dato}]`); if (!b || b.dataset[a.dato] === (prefs[a.clave] || a.normal)) return;
     prefs[a.clave] = b.dataset[a.dato];
     aplicarApariencia(); pintarAjustes(); guardarPrefs();
+    if (a.repintar) { pintarBotones(botonesLista); emitir('config'); }
   });
 }
+// Pantalla limpia: «Solo widgets» esconde la barra y las pestañas (se vuelve desde la hoja de
+// opciones: mantener presionado el Escritorio, o desde la franja de arriba de esta página).
+$('#ajLimpio').addEventListener('click', (e) => {
+  const b = e.target.closest('[data-limpio]'); if (!b || (b.dataset.limpio === '1') === Boolean(prefs.soloWidgets)) return;
+  prefs.soloWidgets = b.dataset.limpio === '1';
+  barrasLocal = false;
+  ponerLimpio(); pintarEscritorio(); pintarAjustes(); guardarPrefs();
+  if (prefs.soloWidgets) aviso('Pantalla limpia. Para volver: mantén presionado el Escritorio', 4500);
+});
 // Video flotante: "Abrir solo" lo pone a pantalla completa al detectarlo; "Solo avisar" deja
 // el botón ▶ del encabezado (y el widget) para abrirlo cuando quieras.
 $('#ajEspejo').addEventListener('click', (e) => {
@@ -3672,6 +3927,8 @@ $('#ajPestanas').addEventListener('click', (e) => {
 function aplicarPrefs() {
   aplicarApariencia();
   construirPestanas();
+  ponerLimpio();
+  pintarBotones(botonesLista); // por si cambió «Iconos del tema / Emojis»
   pintarEscritorio();
   pintarAjustes();
 }
