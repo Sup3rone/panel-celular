@@ -373,12 +373,38 @@ try {
     [Console]::Error.WriteLine("Control multimedia no disponible: $($_.Exception.Message)")
 }
 
+$script:identidadMusica = $null
+$script:idSesionMusica = $null
+function Identidad-Musica($sesion, $propiedades) {
+    return ConvertTo-Json -Compress -InputObject @($sesion.SourceAppUserModelId, $propiedades.Title, $propiedades.Artist, $propiedades.AlbumTitle)
+}
+function Cambiar-PosicionMusica([string]$argumentos) {
+    $sinCambio = @{ ok = $false }
+    if ($argumentos -notmatch '^([a-f0-9]{32}) ([0-9]{1,12})$' -or $null -eq $script:gestor) { return $sinCambio }
+    $id = $Matches[1]
+    $ms = [long]$Matches[2]
+    $s = $script:gestor.GetCurrentSession()
+    if ($null -eq $s -or $id -ne $script:idSesionMusica -or -not $s.GetPlaybackInfo().Controls.IsPlaybackPositionEnabled) { return $sinCambio }
+    $p = Esperar ($s.TryGetMediaPropertiesAsync()) ([Windows.Media.Control.GlobalSystemMediaTransportControlsSessionMediaProperties])
+    if ((Identidad-Musica $s $p) -cne $script:identidadMusica) { return $sinCambio }
+    $tl = $s.GetTimelineProperties()
+    $ticks = $tl.StartTime.Ticks + $ms * 10000L
+    if ($ticks -gt $tl.EndTime.Ticks + 100000L) { return $sinCambio }
+    $destino = [math]::Min($ticks, $tl.EndTime.Ticks)
+    $ok = Esperar ($s.TryChangePlaybackPositionAsync([long]$destino)) ([bool])
+    return @{ ok = [bool]$ok }
+}
 function Obtener-Musica {
     if ($null -eq $script:gestor) { return @{ ok = $true; musica = $null } }
     $s = $script:gestor.GetCurrentSession()
-    if ($null -eq $s) { return @{ ok = $true; musica = $null } }
+    if ($null -eq $s) { $script:identidadMusica = $null; $script:idSesionMusica = $null; return @{ ok = $true; musica = $null } }
     $p = Esperar ($s.TryGetMediaPropertiesAsync()) ([Windows.Media.Control.GlobalSystemMediaTransportControlsSessionMediaProperties])
     $tl = $s.GetTimelineProperties()
+    $identidad = Identidad-Musica $s $p
+    if ($identidad -cne $script:identidadMusica) {
+        $script:identidadMusica = $identidad
+        $script:idSesionMusica = [guid]::NewGuid().ToString('N')
+    }
     return @{
         ok = $true
         musica = @{
@@ -388,7 +414,9 @@ function Obtener-Musica {
             app      = $s.SourceAppUserModelId
             estado   = $s.GetPlaybackInfo().PlaybackStatus.ToString()
             # Posición en segundos tal como estaba en "medido" (ms desde 1970); el panel la extrapola.
-            posicion = [math]::Round($tl.Position.TotalSeconds, 2)
+            posicion = [math]::Round(($tl.Position - $tl.StartTime).TotalSeconds, 2)
+            idSesion = $script:idSesionMusica
+            permitePosicion = $s.GetPlaybackInfo().Controls.IsPlaybackPositionEnabled
             duracion = [math]::Round(($tl.EndTime - $tl.StartTime).TotalSeconds, 2)
             medido   = $tl.LastUpdatedTime.ToUnixTimeMilliseconds()
         }
@@ -543,6 +571,7 @@ while ($null -ne ($linea = [Console]::In.ReadLine())) {
                 $r = @{ ok = $true }
             }
             'musica' { $r = Obtener-Musica }
+            'musica-posicion' { $r = Cambiar-PosicionMusica $partes[1] }
             'portada' { $r = Obtener-Portada }
             'procesos' { $r = Obtener-Procesos }
             'cerrar' { $r = Cerrar-Proceso $partes[1] }

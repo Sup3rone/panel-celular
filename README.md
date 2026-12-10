@@ -628,6 +628,9 @@ visible. Con movimiento reducido, aparece y desaparece sin animación.
 En **Música**, **Escritorio** y **Escritorio 2**, la barra superior deja espacio al contenido.
 Los accesos a edición del escritorio, cambio de conexión y video flotante aparecen dentro
 de la vista cuando están disponibles. El resto de las pestañas conserva la barra superior.
+En horizontal, el fondo llega a ambos extremos y los controles se apartan del recorte
+que reporta Android. En Música, toca o arrastra la barra continua para cambiar la posición
+si el reproductor de Windows admite esa acción. En solo lectura se muestra el avance.
 
 ### Pantalla limpia (solo widgets)
 

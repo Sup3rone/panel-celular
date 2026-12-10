@@ -705,6 +705,79 @@
     .app-android .pestanas { transition: none; }
   }
 
+  .mg-posicion { position: relative; display: grid; align-items: center; min-height: 44px; }
+  .mg-posicion::before, .mg-progreso {
+    grid-area: 1 / 1; display: block; height: 6px; border-radius: 999px; pointer-events: none;
+  }
+  .mg-posicion::before { content: ''; background: var(--muy-tenue); }
+  .mg-progreso { width: 0; background: var(--texto); }
+  .mg-posicion input {
+    grid-area: 1 / 1; position: relative; min-width: 0; width: 100%; height: 44px;
+    margin: 0; opacity: 0; touch-action: none; cursor: pointer;
+  }
+  .mg-posicion input:disabled { pointer-events: none; }
+  .mg-posicion:focus-within { outline: 2px solid var(--acento); outline-offset: 2px; border-radius: 8px; }
+  .con-portada .mg-posicion::before { background: rgba(255,255,255,.44); }
+  .con-portada .mg-progreso { background: #fff; }
+  @media (orientation: landscape) {
+    body.app-android {
+      --aire-lateral: clamp(12px, 1.7vw, 22px);
+      --contenido-izq: max(var(--aire-lateral), calc(max(env(safe-area-inset-left), var(--app-recorte-izq, 0px)) + 8px));
+      --contenido-der: max(var(--aire-lateral), calc(max(env(safe-area-inset-right), var(--app-recorte-der, 0px)) + 8px));
+      --reserva-pestanas: var(--alto-pestanas, 52px);
+      padding-left: 0; padding-right: 0;
+    }
+    body.app-android:is(.pestanas-ocultas, .limpio, .editando) { --reserva-pestanas: 0px; }
+    .app-android :is(.barra, .barra-edicion, .pagina) {
+      padding-left: var(--contenido-izq);
+      padding-right: var(--contenido-der);
+    }
+    .app-android .barra { padding-top: 6px; padding-bottom: 5px; }
+    .app-android .pagina { padding-bottom: calc(10px + var(--reserva-pestanas)); }
+    .app-android.editando .pagina-e { padding-right: calc(var(--contenido-der) + 22px); }
+    .app-android .rejilla-e { gap: clamp(8px, 1.3vw, 14px); }
+    .app-android .pagina[data-id="sistema"] { display: flex; flex-direction: column; }
+    .app-android .rejilla { flex: 1 0 auto; gap: clamp(8px, 1.4vw, 16px); }
+    .app-android .metrica { height: auto; min-height: clamp(144px, 45vh, 220px); min-width: 0; }
+    .app-android .procesos { grid-template-columns: repeat(2, minmax(0, 1fr)); align-items: start; }
+    .app-android .procesos .tarjeta { min-width: 0; }
+    .app-android .proc { grid-template-columns: minmax(0, 1fr) 4ch 7ch 40px; gap: clamp(5px, 1vw, 10px); }
+    .app-android .proc .v { text-align: end; font-variant-numeric: tabular-nums; }
+    .app-android .lista { grid-template-columns: repeat(auto-fit, minmax(min(260px, 100%), 1fr)); align-items: start; }
+    .app-android .grupo { flex: 1 1 260px; min-width: 0; }
+    .app-android .grupo .botones { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(88px, 100%), 1fr)); }
+    .app-android .grupo .boton { width: auto; }
+    .app-android :is(.enfoque, .calma) { min-height: 100%; align-items: center; gap: clamp(20px, 5vw, 64px); }
+    .app-android .camara { display: grid; grid-template-columns: minmax(0, 1fr) minmax(160px, 27%); align-items: center; }
+    .app-android .cam-lado { width: auto; }
+    .app-android .visor { height: max(160px, calc(100vh - 108px - var(--borde-android) - var(--reserva-pestanas))); }
+    .app-android .videos { grid-template-columns: repeat(auto-fill, minmax(min(184px, 100%), 1fr)); }
+    .app-android .ajustes { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: clamp(12px, 2vw, 24px); }
+    .app-android .pagina[data-id="musica"] { padding-bottom: 10px; }
+    .app-android .pagina[data-id="musica"] .mg-fondo { border-radius: 0; }
+    .app-android .musica-grande {
+      grid-template-columns: minmax(0, 1.15fr) minmax(0, 1fr);
+      align-items: center; gap: clamp(12px, 3vw, 34px);
+      min-height: 100%;
+    }
+    .app-android .mg-info {
+      min-width: 0; justify-content: center; gap: clamp(5px, 1.7vh, 12px);
+      padding: clamp(10px, 3vh, 20px);
+    }
+    .app-android :is(.mg-info, .letra) {
+      transform: translateY(calc(var(--reserva-pestanas) * -.5));
+      transition: transform 260ms cubic-bezier(.22, .61, .36, 1);
+    }
+    .app-android .mg-info.con-portada { min-height: clamp(204px, 58vh, 310px); }
+    .app-android .mg-info .mg-titulo { font-size: clamp(20px, 6.5vh, 34px); overflow-wrap: anywhere; }
+    .app-android .mg-tiempos { margin-top: -8px; }
+    .app-android .letra { max-height: max(140px, calc(100vh - 56px - var(--borde-android) - var(--reserva-pestanas))); }
+    .app-android .pagina[data-id="musica"] > .acciones-vista { position: absolute; z-index: 2; right: var(--contenido-der); }
+  }
+  @media (prefers-reduced-motion: reduce) {
+    .app-android :is(.mg-info, .letra) { transition: none; }
+  }
+
   /* ---------- Pantalla limpia (Ajustes › solo widgets) ---------- */
   /* Sin la barra de arriba ni las pestañas: el Escritorio llena la pantalla (el relleno de
      <body> sigue apartando el recorte de la cámara). Mantener presionado el Escritorio abre la
@@ -1265,7 +1338,10 @@
       <div class="mg-info sin-musica">
         <div id="mgTitulo" class="mg-titulo">Nada sonando</div>
         <div id="mgArtista" class="mg-artista"></div>
-        <div class="mg-barra"><i id="mgProgreso"></i></div>
+        <div class="mg-posicion">
+          <i id="mgProgreso" class="mg-progreso"></i>
+          <input id="mgPosicion" type="range" min="0" max="1" step="any" value="0" aria-label="Posición de reproducción" disabled>
+        </div>
         <div class="mg-tiempos"><span id="mgPos">0:00</span><span id="mgDur">0:00</span></div>
         <div class="controles mg-controles">
           <button data-boton="musica:prev" aria-label="Anterior"><svg viewBox="0 0 24 24"><path d="M6 5h2v14H6zM20 5v14L9.5 12z"/></svg></button>
@@ -1870,6 +1946,9 @@ function iniciarNavegacionAndroid() {
     esperar();
   });
   new MutationObserver(actualizar).observe(cuerpo, { attributeFilter: ['class'] });
+  new ResizeObserver(() => {
+    if (nav.offsetHeight) cuerpo.style.setProperty('--alto-pestanas', nav.offsetHeight + 'px');
+  }).observe(nav);
   mostrar();
   return { actualizar };
 }
@@ -2112,7 +2191,9 @@ let musica = null, musicaRecibida = 0;
 const subMusica = () => (musica ? [musica.artista, nombreApp(musica.app)].filter(Boolean).join(' · ') : '');
 const iconoMusica = () => (musica?.estado === 'Playing' ? 'M6.5 4.5h4v15h-4zM13.5 4.5h4v15h-4z' : 'M7 4.5v15L19.5 12z');
 function pintarMusica(m) {
+  if (musica?.idSesion !== m?.idSesion) mgArrastre = null;
   musica = m; musicaRecibida = Date.now();
+  pintarProgresoMusica();
   $('#musicaTitulo').textContent = m?.titulo || 'Nada sonando';
   const sub = subMusica();
   $('#musicaArtista').textContent = sub;
@@ -2180,12 +2261,63 @@ function pintarLetra(l) {
   letra = l;
   ponerLetra($('#letra'));
 }
-setInterval(() => {
-  const pos = posicionMusica();
+const mgPosicion = $('#mgPosicion');
+let mgArrastre = null;
+let mgPendiente = false;
+function mgPuedeBuscar() {
+  return !SOLO_LECTURA && musica?.permitePosicion && musica.idSesion && musica.duracion > 0;
+}
+function pintarProgresoMusica() {
   const dur = musica?.duracion || 0;
-  $('#mgProgreso').style.width = pos != null && dur > 0 ? `${pos / dur * 100}%` : '0';
-  $('#mgPos').textContent = pos != null ? mmss(pos) : '';
+  const avance = mgArrastre?.id === musica?.idSesion ? mgArrastre?.valor : null;
+  const pos = avance ?? posicionMusica();
+  const segundos = Math.max(0, Math.min(dur, pos ?? 0));
+  mgPosicion.disabled = !mgPuedeBuscar();
+  mgPosicion.max = dur || 1;
+  if (avance == null) mgPosicion.value = segundos;
+  mgPosicion.setAttribute('aria-valuetext', dur > 0 ? mmss(segundos) + ' de ' + mmss(dur) : 'Sin duración');
+  $('#mgProgreso').style.width = dur > 0 ? (segundos / dur * 100) + '%' : '0';
+  $('#mgPos').textContent = pos != null ? mmss(segundos) : '';
   $('#mgDur').textContent = dur > 0 ? mmss(dur) : '';
+}
+mgPosicion.addEventListener('pointerdown', () => {
+  if (mgPuedeBuscar()) mgArrastre = { id: musica.idSesion, valor: mgPosicion.valueAsNumber };
+});
+mgPosicion.addEventListener('input', () => {
+  if (mgPuedeBuscar() && (!mgArrastre || mgArrastre.id === musica.idSesion)) {
+    mgArrastre = { id: musica.idSesion, valor: mgPosicion.valueAsNumber };
+    pintarProgresoMusica();
+  }
+});
+mgPosicion.addEventListener('pointercancel', () => { mgArrastre = null; pintarProgresoMusica(); });
+mgPosicion.addEventListener('pointerup', () => setTimeout(() => {
+  if (!mgPendiente) { mgArrastre = null; pintarProgresoMusica(); }
+}, 0));
+mgPosicion.addEventListener('change', async () => {
+  const cambio = mgArrastre;
+  mgArrastre = null;
+  if (!mgPuedeBuscar() || cambio?.id !== musica.idSesion || mgPendiente) return pintarProgresoMusica();
+  mgPendiente = true;
+  try {
+    const r = await fetch('/api/musica/posicion', {
+      method: 'POST', headers: { 'Content-Type': 'application/json', 'X-Panel-Token': TOKEN },
+      body: JSON.stringify({ id: cambio.id, segundos: cambio.valor }),
+    });
+    if (!r.ok) throw new Error('Rechazado');
+    if (musica?.idSesion === cambio.id) {
+      musica.posicion = cambio.valor;
+      musica.edad = 0;
+      musicaRecibida = Date.now();
+    }
+  } catch {
+    aviso('El reproductor no pudo cambiar la posición.');
+  } finally {
+    mgPendiente = false;
+    pintarProgresoMusica();
+  }
+});
+setInterval(() => {
+  pintarProgresoMusica();
   seguirLetra($('#letra'));
 }, LIGERO ? 500 : 250);
 
@@ -3379,7 +3511,9 @@ const CQ = (window.CSS && CSS.supports && CSS.supports('container-type', 'size')
 function medirEscritorio() {
   for (const { pagina, rejilla } of Object.values(ESCRITORIOS)) {
     const estilo = getComputedStyle(pagina);
-    const alto = pagina.clientHeight - (parseFloat(estilo.paddingTop) + parseFloat(estilo.paddingBottom) || 14); // menos el relleno de arriba y abajo
+    const relleno = parseFloat(estilo.paddingTop) + parseFloat(estilo.paddingBottom);
+    const acciones = pagina.querySelector('.acciones-vista')?.offsetHeight || 0;
+    const alto = pagina.clientHeight - relleno - acciones;
     if (alto <= 0) continue;
     HUECO = parseFloat(getComputedStyle(rejilla).columnGap) || 8;
     const fila = Math.max(34, Math.floor((alto - (FILAS_VISTA - 1) * HUECO) / FILAS_VISTA * 100) / 100);

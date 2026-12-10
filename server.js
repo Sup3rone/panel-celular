@@ -2189,6 +2189,32 @@ function atender(req, res, red) {
     return;
   }
 
+  if (req.method === 'POST' && url.pathname === '/api/musica/posicion') {
+    const origen = (wifi ? 'https://' : 'http://') + req.headers.host;
+    if (req.headers['x-panel-token'] !== token || (req.headers.origin && req.headers.origin !== origen)) {
+      req.resume(); res.writeHead(403); return res.end();
+    }
+    const responder = (codigo, datos) => {
+      res.writeHead(codigo, { 'Content-Type': 'application/json', 'Cache-Control': 'no-store' });
+      res.end(JSON.stringify(datos));
+    };
+    leerCuerpo(req, 256).then(async (cuerpo) => {
+      const { id, segundos } = JSON.parse(cuerpo) || {};
+      const sesion = ultimo.musica;
+      if (typeof id !== 'string' || !/^[a-f0-9]{32}$/.test(id) || !Number.isFinite(segundos) || segundos < 0) {
+        return responder(400, { ok: false });
+      }
+      if (!sesion?.permitePosicion || id !== sesion.idSesion || segundos > sesion.duracion) {
+        return responder(409, { ok: false });
+      }
+      const r = await auxiliar.pedir('musica-posicion ' + id + ' ' + Math.round(segundos * 1000));
+      if (!r.ok) return responder(409, { ok: false });
+      responder(200, { ok: true });
+      actualizarMusica();
+    }).catch(() => { if (!res.destroyed) responder(400, { ok: false }); });
+    return;
+  }
+
   // «Abrir Spotify» en la PC: mismas reglas que /api/boton (token de la página; nunca por la red
   // de casa, que ya cortó RUTAS_RED). No lee nada de la petición: lo que se lanza es fijo.
   if (req.method === 'POST' && url.pathname === '/api/spotify/abrir') {
