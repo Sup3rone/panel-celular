@@ -1605,6 +1605,8 @@ const preferenciasIniciales = () => ({
   botonesColor: BOTONES_COLOR[0], botonesTexto: BOTONES_TEXTO[0], botonesIcono: BOTONES_ICONO[0],
   // Pantalla limpia: sin la barra de arriba ni las pestañas; solo el Escritorio y sus widgets.
   soloWidgets: false,
+  // App Android: las pestañas se esconden solas y Escritorio/Música van sin la barra de arriba.
+  pestanasAuto: false,
   // Video flotante de la PC: true = se abre solo a pantalla completa; false = solo avisa.
   espejoAuto: true,
   // true = mientras el celular muestra el video, la ventana flotante se esconde en la PC.
@@ -1631,7 +1633,7 @@ function validarPreferencias(o, alCargar = false) {
     return v;
   };
   if (!esObjeto(o)) mal('Se esperaba un objeto');
-  soloClaves(o, ['version', 'tema', 'tamano', 'acento', 'radio', 'fuente', 'superficie', 'barras', 'medidor', 'botonesColor', 'botonesTexto', 'botonesIcono', 'soloWidgets', 'espejoAuto', 'espejoEsconder', 'avatar', 'pestanas', 'escritorio', 'escritorio2'], 'preferencias');
+  soloClaves(o, ['version', 'tema', 'tamano', 'acento', 'radio', 'fuente', 'superficie', 'barras', 'medidor', 'botonesColor', 'botonesTexto', 'botonesIcono', 'soloWidgets', 'pestanasAuto', 'espejoAuto', 'espejoEsconder', 'avatar', 'pestanas', 'escritorio', 'escritorio2'], 'preferencias');
   if (alCargar) o = { ...preferenciasIniciales(), ...o };
   if (o.version !== 1) mal('Versión de preferencias desconocida');
   if (!TEMAS.includes(o.tema)) mal(`Tema desconocido (usa ${TEMAS.join(', ')})`);
@@ -1653,6 +1655,8 @@ function validarPreferencias(o, alCargar = false) {
   if (!BOTONES_ICONO.includes(botonesIcono)) mal(`Iconos de botones desconocidos (usa ${BOTONES_ICONO.join(', ')})`);
   const soloWidgets = o.soloWidgets ?? false;
   if (typeof soloWidgets !== 'boolean') mal('"soloWidgets" debe ser true o false');
+  const pestanasAuto = o.pestanasAuto ?? false;
+  if (typeof pestanasAuto !== 'boolean') mal('"pestanasAuto" debe ser true o false');
   if (typeof o.espejoAuto !== 'boolean') mal('"espejoAuto" debe ser true o false');
   if (typeof o.espejoEsconder !== 'boolean') mal('"espejoEsconder" debe ser true o false');
 
@@ -1693,7 +1697,7 @@ function validarPreferencias(o, alCargar = false) {
   const escritorio = validarEscritorio(o.escritorio, 'El escritorio', alCargar, mal, esObjeto, soloClaves, entero);
   const escritorio2 = validarEscritorio(o.escritorio2, 'El escritorio 2', alCargar, mal, esObjeto, soloClaves, entero);
   return {
-    version: 1, tema: o.tema, tamano: o.tamano, acento, radio, fuente, superficie, barras, medidor, botonesColor, botonesTexto, botonesIcono, soloWidgets, espejoAuto: o.espejoAuto, espejoEsconder: o.espejoEsconder,
+    version: 1, tema: o.tema, tamano: o.tamano, acento, radio, fuente, superficie, barras, medidor, botonesColor, botonesTexto, botonesIcono, soloWidgets, pestanasAuto, espejoAuto: o.espejoAuto, espejoEsconder: o.espejoEsconder,
     avatar: { outfit: avatar.outfit, gorro: avatar.gorro, capa: avatar.capa }, pestanas, escritorio, escritorio2,
   };
 }
@@ -2186,6 +2190,32 @@ function atender(req, res, red) {
         responder(200, { ok: true });
       }, (e) => responder(502, { ok: false, error: e.message }));
     }, () => responder(413, { ok: false, error: 'Demasiado grande' }));
+    return;
+  }
+
+  if (req.method === 'POST' && url.pathname === '/api/musica/posicion') {
+    const origen = (wifi ? 'https://' : 'http://') + req.headers.host;
+    if (req.headers['x-panel-token'] !== token || (req.headers.origin && req.headers.origin !== origen)) {
+      req.resume(); res.writeHead(403); return res.end();
+    }
+    const responder = (codigo, datos) => {
+      res.writeHead(codigo, { 'Content-Type': 'application/json', 'Cache-Control': 'no-store' });
+      res.end(JSON.stringify(datos));
+    };
+    leerCuerpo(req, 256).then(async (cuerpo) => {
+      const { id, segundos } = JSON.parse(cuerpo) || {};
+      const sesion = ultimo.musica;
+      if (typeof id !== 'string' || !/^[a-f0-9]{32}$/.test(id) || !Number.isFinite(segundos) || segundos < 0) {
+        return responder(400, { ok: false });
+      }
+      if (!sesion?.permitePosicion || id !== sesion.idSesion || segundos > sesion.duracion) {
+        return responder(409, { ok: false });
+      }
+      const r = await auxiliar.pedir('musica-posicion ' + id + ' ' + Math.round(segundos * 1000));
+      if (!r.ok) return responder(409, { ok: false });
+      responder(200, { ok: true });
+      actualizarMusica();
+    }).catch(() => { if (!res.destroyed) responder(400, { ok: false }); });
     return;
   }
 

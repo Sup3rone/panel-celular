@@ -618,6 +618,25 @@ tamaño que quieras, todo desde el celular (en horizontal):
 - *Restablecer* (dos toques) vuelve al diseño inicial. En vertical los widgets se apilan en una
   columna y no se puede editar.
 
+### Barras en la app Android
+
+Esto es opcional: en **Ajustes → Pestañas de abajo (app)** elige «Esconder solas»
+(`"pestanasAuto": true` en `preferencias.json`; viene apagado y la opción solo sale en la app).
+Con «Siempre visibles» la app se ve como en Chrome, con barra arriba y pestañas abajo.
+
+Con «Esconder solas», la barra de pestañas se muestra al abrir el panel y se oculta tras
+cuatro segundos sin usarla. Desliza hacia arriba desde la franja justo encima del gesto de Inicio de Android
+para recuperarla. Mientras mantienes el dedo en la barra o recorres las pestañas, sigue
+visible. Con movimiento reducido, aparece y desaparece sin animación.
+
+También con «Esconder solas», en **Música**, **Escritorio** y **Escritorio 2** la barra
+superior deja espacio al contenido.
+Los accesos a edición del escritorio, cambio de conexión y video flotante aparecen dentro
+de la vista cuando están disponibles. El resto de las pestañas conserva la barra superior.
+En horizontal, el fondo llega a ambos extremos y los controles se apartan del recorte
+que reporta Android. En Música, toca o arrastra la barra continua para cambiar la posición
+si el reproductor de Windows admite esa acción. En solo lectura se muestra el avance.
+
 ### Pantalla limpia (solo widgets)
 
 *Ajustes → Pantalla limpia → Solo widgets* (`soloWidgets` en `preferencias.json`, apagado de

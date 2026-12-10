@@ -822,6 +822,7 @@ class MainActivity : Activity() {
 
     /** Recorte de la cámara frontal en px CSS (izq, arriba, der, abajo); lo aplica la página. */
     private var recorteCss = intArrayOf(0, 0, 0, 0)
+    private var gestoInferiorCss = 24
 
     /**
      * El panel ocupa TODA la pantalla, también la franja del recorte de la cámara frontal: el
@@ -840,10 +841,18 @@ class MainActivity : Activity() {
             vista.setPadding(0, 0, 0, teclado)
             val d = resources.displayMetrics.density
             val css = { px: Int? -> Math.round((px ?: 0) / d) }
+            val barras = if (Build.VERSION.SDK_INT >= 30) insets.getInsets(WindowInsets.Type.systemBars()) else null
             recorteCss = intArrayOf(
-                css(recorte?.safeInsetLeft), css(recorte?.safeInsetTop),
-                css(recorte?.safeInsetRight), css(recorte?.safeInsetBottom),
+                css(maxOf(recorte?.safeInsetLeft ?: 0, barras?.left ?: 0)),
+                css(maxOf(recorte?.safeInsetTop ?: 0, barras?.top ?: 0)),
+                css(maxOf(recorte?.safeInsetRight ?: 0, barras?.right ?: 0)),
+                css(maxOf(recorte?.safeInsetBottom ?: 0, barras?.bottom ?: 0)),
             )
+            gestoInferiorCss = when {
+                Build.VERSION.SDK_INT >= 30 -> css(insets.getInsets(WindowInsets.Type.mandatorySystemGestures()).bottom)
+                Build.VERSION.SDK_INT >= 29 -> css(insets.mandatorySystemGestureInsets.bottom)
+                else -> 24
+            }
             pasarRecorte()
             insets
         }
@@ -855,7 +864,8 @@ class MainActivity : Activity() {
         web?.evaluateJavascript(
             "(function(s){s.setProperty('--app-recorte-izq','${i}px');s.setProperty('--app-recorte-sup','${a}px');" +
                 "s.setProperty('--app-recorte-der','${d}px');s.setProperty('--app-recorte-inf','${b}px');})" +
-                "(document.documentElement.style)",
+                "(document.documentElement.style);" +
+                "document.documentElement.style.setProperty('--app-gesto-inf','${gestoInferiorCss}px');",
             null,
         )
     }

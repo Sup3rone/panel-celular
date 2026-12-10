@@ -663,6 +663,124 @@
   .pestanas button:last-child { margin-right: auto; }
   .pestanas button.activa { color: var(--texto); background: var(--pestana-activa); }
 
+  /* En Android las pestañas se deslizan sobre el contenido sin redimensionarlo. */
+  .borde-pestanas, .acciones-vista { display: none; }
+  body.app-android {
+    --borde-android: max(env(safe-area-inset-bottom), var(--app-recorte-inf, 0px), var(--app-gesto-inf, 24px));
+    padding-bottom: var(--borde-android);
+  }
+  .app-android .paginas { min-height: 0; }
+  .app-android .muelle-pestanas, .app-android .borde-pestanas {
+    position: fixed; bottom: var(--borde-android);
+    left: max(env(safe-area-inset-left), var(--app-recorte-izq, 0px));
+    right: max(env(safe-area-inset-right), var(--app-recorte-der, 0px));
+  }
+  .app-android .muelle-pestanas { z-index: 12; overflow: hidden; pointer-events: none; }
+  .app-android .pestanas {
+    background: var(--fondo); pointer-events: auto; transform: translateY(0);
+    transition: transform 260ms cubic-bezier(.22, .61, .36, 1);
+  }
+  .app-android.pestanas-ocultas .pestanas { transform: translateY(100%); pointer-events: none; }
+  .app-android.pestanas-ocultas:not(.editando):not(.limpio) .borde-pestanas {
+    display: block; z-index: 13; width: auto; height: 22px;
+    border: 0; border-radius: 0; background: none; touch-action: none;
+  }
+  .borde-pestanas:focus-visible { outline: 2px solid var(--acento); outline-offset: -2px; }
+  .app-android.vista-amplia .barra,
+  .app-android.vista-amplia[data-pagina="musica"] .barra-limpia { display: none; }
+  .app-android.vista-amplia[data-pagina="musica"] .pagina[data-id="musica"] { padding-top: 6px; }
+  .app-android.vista-amplia:not(.limpio):not(.editando) .acciones-vista {
+    display: flex; justify-content: flex-end; align-items: center; flex-wrap: wrap; gap: 6px;
+  }
+  .acciones-vista .lapiz, .acciones-vista .modo-chip, .acciones-vista .esp-chip { margin: 0; }
+  .app-android .mg-info { min-height: 0; }
+  .app-android .mg-info > :not(.acciones-vista) { flex-shrink: 0; }
+  .app-android .mg-info.con-portada { min-height: 0; padding: clamp(10px, 3vmin, 20px); justify-content: center; }
+  .app-android .musica-grande { height: auto; min-height: 100%; grid-template-rows: minmax(min-content, 1fr); }
+  @media (orientation: portrait) {
+    .app-android .musica-grande { grid-template-rows: minmax(min-content, 1fr) minmax(0, .65fr); }
+  }
+  .app-android .letra { min-height: 0; padding: clamp(16px, 8vh, 72px) 4px; }
+  @media (prefers-reduced-motion: reduce) {
+    .app-android .pestanas { transition: none; }
+  }
+
+  .mg-posicion { position: relative; display: grid; align-items: center; min-height: 44px; }
+  .mg-posicion::before, .mg-progreso {
+    grid-area: 1 / 1; display: block; pointer-events: none;
+    /* Mismo estilo que las barras del tema (grosor, esquinas y segmentos). */
+    height: max(var(--alto-barra, 6px), 4px); border-radius: var(--r-barra, 999px);
+    -webkit-mask-image: var(--seg, none); mask-image: var(--seg, none);
+  }
+  .mg-posicion::before { content: ''; background: var(--muy-tenue); }
+  .mg-progreso { width: 0; background: var(--texto); }
+  .mg-posicion input {
+    grid-area: 1 / 1; position: relative; min-width: 0; width: 100%; height: 44px;
+    margin: 0; opacity: 0; touch-action: none; cursor: pointer;
+  }
+  .mg-posicion input:disabled { pointer-events: none; }
+  .mg-posicion:focus-within { outline: 2px solid var(--acento); outline-offset: 2px; border-radius: 8px; }
+  .con-portada .mg-posicion::before { background: rgba(255,255,255,.44); }
+  .con-portada .mg-progreso { background: #fff; }
+  @media (orientation: landscape) {
+    body.app-android {
+      --aire-lateral: clamp(12px, 1.7vw, 22px);
+      --contenido-izq: max(var(--aire-lateral), calc(max(env(safe-area-inset-left), var(--app-recorte-izq, 0px)) + 8px));
+      --contenido-der: max(var(--aire-lateral), calc(max(env(safe-area-inset-right), var(--app-recorte-der, 0px)) + 8px));
+      --reserva-pestanas: var(--alto-pestanas, 52px);
+      padding-left: 0; padding-right: 0;
+    }
+    body.app-android:is(.pestanas-ocultas, .limpio, .editando) { --reserva-pestanas: 0px; }
+    .app-android :is(.barra, .barra-edicion, .pagina) {
+      padding-left: var(--contenido-izq);
+      padding-right: var(--contenido-der);
+    }
+    .app-android .barra { padding-top: 6px; padding-bottom: 5px; }
+    .app-android .pagina { padding-bottom: calc(10px + var(--reserva-pestanas)); }
+    .app-android.editando .pagina-e { padding-right: calc(var(--contenido-der) + 22px); }
+    .app-android .rejilla-e { gap: clamp(8px, 1.3vw, 14px); }
+    .app-android .pagina[data-id="sistema"] { display: flex; flex-direction: column; }
+    .app-android .rejilla { flex: 1 0 auto; gap: clamp(8px, 1.4vw, 16px); }
+    .app-android .metrica { height: auto; min-height: clamp(144px, 45vh, 220px); min-width: 0; }
+    .app-android .procesos { grid-template-columns: repeat(2, minmax(0, 1fr)); align-items: start; }
+    .app-android .procesos .tarjeta { min-width: 0; }
+    .app-android .proc { grid-template-columns: minmax(0, 1fr) 4ch 7ch 40px; gap: clamp(5px, 1vw, 10px); }
+    .app-android .proc .v { text-align: end; font-variant-numeric: tabular-nums; }
+    .app-android .lista { grid-template-columns: repeat(auto-fit, minmax(min(260px, 100%), 1fr)); align-items: start; }
+    .app-android .grupo { flex: 1 1 260px; min-width: 0; }
+    .app-android .grupo .botones { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(88px, 100%), 1fr)); }
+    .app-android .grupo .boton { width: auto; }
+    .app-android :is(.enfoque, .calma) { min-height: 100%; align-items: center; gap: clamp(20px, 5vw, 64px); }
+    .app-android .camara { display: grid; grid-template-columns: minmax(0, 1fr) minmax(160px, 27%); align-items: center; }
+    .app-android .cam-lado { width: auto; }
+    .app-android .visor { height: max(160px, calc(100vh - 108px - var(--borde-android) - var(--reserva-pestanas))); }
+    .app-android .videos { grid-template-columns: repeat(auto-fill, minmax(min(184px, 100%), 1fr)); }
+    .app-android .ajustes { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: clamp(12px, 2vw, 24px); }
+    .app-android .pagina[data-id="musica"] { padding-bottom: 10px; }
+    .app-android .pagina[data-id="musica"] .mg-fondo { border-radius: 0; }
+    .app-android .musica-grande {
+      grid-template-columns: minmax(0, 1.15fr) minmax(0, 1fr);
+      align-items: center; gap: clamp(12px, 3vw, 34px);
+      min-height: 100%;
+    }
+    .app-android .mg-info {
+      min-width: 0; justify-content: center; gap: clamp(5px, 1.7vh, 12px);
+      padding: clamp(10px, 3vh, 20px);
+    }
+    .app-android :is(.mg-info, .letra) {
+      transform: translateY(calc(var(--reserva-pestanas) * -.5));
+      transition: transform 260ms cubic-bezier(.22, .61, .36, 1);
+    }
+    .app-android .mg-info.con-portada { min-height: clamp(204px, 58vh, 310px); }
+    .app-android .mg-info .mg-titulo { font-size: clamp(20px, 6.5vh, 34px); overflow-wrap: anywhere; }
+    .app-android .mg-tiempos { margin-top: -8px; }
+    .app-android .letra { max-height: max(140px, calc(100vh - 56px - var(--borde-android) - var(--reserva-pestanas))); }
+    .app-android .pagina[data-id="musica"] > .acciones-vista { position: absolute; z-index: 2; right: var(--contenido-der); }
+  }
+  @media (prefers-reduced-motion: reduce) {
+    .app-android :is(.mg-info, .letra) { transition: none; }
+  }
+
   /* ---------- Pantalla limpia (Ajustes › solo widgets) ---------- */
   /* Sin la barra de arriba ni las pestañas: el Escritorio llena la pantalla (el relleno de
      <body> sigue apartando el recorte de la cámara). Mantener presionado el Escritorio abre la
@@ -1223,7 +1341,10 @@
       <div class="mg-info sin-musica">
         <div id="mgTitulo" class="mg-titulo">Nada sonando</div>
         <div id="mgArtista" class="mg-artista"></div>
-        <div class="mg-barra"><i id="mgProgreso"></i></div>
+        <div class="mg-posicion">
+          <i id="mgProgreso" class="mg-progreso"></i>
+          <input id="mgPosicion" type="range" min="0" max="1" step="any" value="0" aria-label="Posición de reproducción" disabled>
+        </div>
         <div class="mg-tiempos"><span id="mgPos">0:00</span><span id="mgDur">0:00</span></div>
         <div class="controles mg-controles">
           <button data-boton="musica:prev" aria-label="Anterior"><svg viewBox="0 0 24 24"><path d="M6 5h2v14H6zM20 5v14L9.5 12z"/></svg></button>
@@ -1355,6 +1476,11 @@
         <h4>Pantalla limpia (solo widgets)</h4>
         <div id="ajLimpio" class="modos"><button data-limpio="0">Con barras</button><button data-limpio="1">Solo widgets</button></div>
         <p class="nota aj-nota">Quita la barra de arriba y las pestañas: todo va en los widgets del Escritorio. Para volver, mantén presionado el Escritorio y elige «Mostrar barras».</p>
+        <div id="ajPestanasAutoCaja" class="oculto">
+          <h4>Pestañas de abajo (app)</h4>
+          <div id="ajPestanasAuto" class="modos"><button data-pauto="0">Siempre visibles</button><button data-pauto="1">Esconder solas</button></div>
+          <p class="nota aj-nota">«Esconder solas»: las pestañas se ocultan a los 4 s (vuelven deslizando desde el borde de abajo) y Escritorio y Música usan toda la pantalla, sin la barra de arriba.</p>
+        </div>
         <h4>Video flotante de la PC (imagen con imagen)</h4>
         <div id="ajEspejo" class="modos"><button data-auto="1">Abrir solo</button><button data-auto="0">Solo avisar</button></div>
         <h4>Esconder la ventana flotante en la PC mientras se ve en el celular</h4>
@@ -1375,7 +1501,8 @@
   </section>
 </main>
 
-<nav id="pestanas" class="pestanas"></nav>
+<div class="muelle-pestanas"><nav id="pestanas" class="pestanas" aria-label="Pestañas"></nav></div>
+<button id="bordePestanas" class="borde-pestanas" type="button" aria-label="Mostrar pestañas"></button>
 <div id="barraEdicion" class="barra-edicion oculto">
   <button id="eAgregar">＋ Agregar widget</button>
   <button id="eRestablecer">Restablecer</button>
@@ -1649,7 +1776,7 @@ const guardarLocal = (k, v) => { try { localStorage.setItem(k, v); } catch { /* 
 function irAPagina(id, suave = true) {
   const i = paginas.findIndex((p) => p.dataset.id === id);
   if (i < 0) return false;
-  contenedor.scrollTo({ left: i * contenedor.clientWidth, behavior: suave ? 'smooth' : 'instant' });
+  contenedor.scrollTo({ left: i * contenedor.clientWidth, behavior: suave && !movimientoReducido.matches ? 'smooth' : 'instant' });
   return true;
 }
 function marcarPestana() {
@@ -1659,9 +1786,10 @@ function marcarPestana() {
   if (!id) return;
   // Si las pestañas no caben, la activa se centra en la barra.
   const nav = $('#pestanas'), b = pestanas[i];
-  if (b && nav.scrollWidth > nav.clientWidth && id !== document.body.dataset.pagina) nav.scrollTo({ left: b.offsetLeft - (nav.clientWidth - b.offsetWidth) / 2, behavior: 'smooth' });
+  if (b && nav.scrollWidth > nav.clientWidth && id !== document.body.dataset.pagina) nav.scrollTo({ left: b.offsetLeft - (nav.clientWidth - b.offsetWidth) / 2, behavior: movimientoReducido.matches ? 'instant' : 'smooth' });
   const cambio = id !== document.body.dataset.pagina;
   document.body.dataset.pagina = id;
+  if (cambio && APP) colocarAccionesVista(paginas[i]);
   if (cambio) { cancelarPulsacion(); $('#blNombre').textContent = NOMBRE_PAGINA[id] || ''; }
   if (ESCRITORIOS[id]) activarEscritorio(id);
   guardarLocal('paginaId', id);
@@ -1692,6 +1820,7 @@ function construirPestanas() {
   contenedor.scrollLeft = i * contenedor.clientWidth;
   document.body.dataset.pagina = '';
   marcarPestana();
+  navegacionAndroid?.actualizar();
 }
 contenedor.addEventListener('scroll', () => requestAnimationFrame(marcarPestana), { passive: true });
 addEventListener('resize', () => {
@@ -1704,6 +1833,135 @@ addEventListener('resize', () => {
 // navigator.wakeLock ni hace falta pedir pantalla completa: la app ya es inmersiva y mantiene
 // la pantalla encendida. Solo se le avisa cuándo soltarla (reposo) y cuándo volver a tomarla.
 const APP = window.PanelApp || null;
+const movimientoReducido = matchMedia('(prefers-reduced-motion: reduce)');
+function colocarAccionesVista(pagina) {
+  // Escritorio y Música sin la barra de arriba: solo con «Esconder solas» (prefs.pestanasAuto).
+  const amplia = Boolean(prefs.pestanasAuto) && pagina.matches('.pagina-e, [data-id="musica"]');
+  const botones = [$('#eEditar'), $('#espChip'), $('#modoChip'), $('#viasMenu')];
+  if (amplia) {
+    const destino = pagina;
+    let acciones = destino.querySelector('.acciones-vista');
+    if (!acciones) {
+      acciones = document.createElement('div');
+      acciones.className = 'acciones-vista';
+      destino.prepend(acciones);
+    }
+    acciones.append(...botones);
+  } else {
+    $('.barra .derecha').prepend(...botones.slice(0, 2));
+    $('#conexion').before(...botones.slice(2));
+  }
+  $('#viasMenu').classList.add('oculto');
+  document.body.classList.toggle('vista-amplia', amplia);
+}
+
+function iniciarNavegacionAndroid() {
+  const nav = $('#pestanas');
+  const borde = $('#bordePestanas');
+  const cuerpo = document.body;
+  const toques = new Set();
+  const punteros = new Set();
+  const disponible = () => Boolean(prefs.pestanasAuto) && !cuerpo.classList.contains('limpio') && !cuerpo.classList.contains('editando');
+  let ocultas = false;
+  let temporizador;
+  let gesto;
+  let activa = disponible();
+  cuerpo.classList.add('app-android');
+
+  function pintar() {
+    if (cuerpo.classList.contains('pestanas-ocultas') !== ocultas) cuerpo.classList.toggle('pestanas-ocultas', ocultas);
+    nav.setAttribute('aria-hidden', String(ocultas));
+    for (const boton of nav.children) boton.tabIndex = ocultas ? -1 : 0;
+  }
+  function esperar() {
+    clearTimeout(temporizador);
+    if (!disponible() || ocultas || toques.size || punteros.size || nav.querySelector(':focus-visible')) return;
+    temporizador = setTimeout(() => {
+      ocultas = true;
+      pintar();
+    }, 4000);
+  }
+  function mostrar() {
+    if (!disponible()) return;
+    ocultas = false;
+    pintar();
+    esperar();
+  }
+  function actualizar() {
+    const habilitada = disponible();
+    if (habilitada !== activa) {
+      activa = habilitada;
+      toques.clear();
+      punteros.clear();
+      gesto = null;
+      if (habilitada) mostrar();
+      else { clearTimeout(temporizador); ocultas = false; }
+    }
+    pintar();
+  }
+
+  nav.addEventListener('touchstart', (e) => {
+    for (const toque of e.changedTouches) toques.add(toque.identifier);
+    esperar();
+  }, { passive: true });
+  const soltarToques = (e) => {
+    let cambio = false;
+    for (const toque of e.changedTouches) cambio = toques.delete(toque.identifier) || cambio;
+    if (cambio) esperar();
+  };
+  addEventListener('touchend', soltarToques, { passive: true });
+  addEventListener('touchcancel', soltarToques, { passive: true });
+  nav.addEventListener('pointerdown', (e) => {
+    if (e.pointerType === 'touch') return;
+    punteros.add(e.pointerId);
+    esperar();
+  });
+  const soltarPuntero = (e) => { if (punteros.delete(e.pointerId)) esperar(); };
+  addEventListener('pointerup', soltarPuntero);
+  addEventListener('pointercancel', soltarPuntero);
+  for (const evento of ['scroll', 'wheel', 'click', 'focusin', 'keyup']) {
+    nav.addEventListener(evento, esperar, { passive: true });
+  }
+  nav.addEventListener('focusout', () => queueMicrotask(esperar));
+  borde.addEventListener('pointerdown', (e) => {
+    if (!e.isPrimary || e.button !== 0) return;
+    gesto = { id: e.pointerId, x: e.clientX, y: e.clientY };
+    punteros.add(e.pointerId);
+    borde.setPointerCapture(e.pointerId);
+  });
+  borde.addEventListener('pointermove', (e) => {
+    if (gesto?.id !== e.pointerId) return;
+    const arriba = gesto.y - e.clientY;
+    const lado = Math.abs(e.clientX - gesto.x);
+    if (lado >= 20 && lado >= arriba) gesto = null;
+    else if (arriba >= 18 && arriba > lado) {
+      gesto = null;
+      mostrar();
+    }
+  });
+  for (const evento of ['pointerup', 'pointercancel', 'lostpointercapture']) {
+    borde.addEventListener(evento, (e) => { if (gesto?.id === e.pointerId) gesto = null; });
+  }
+  borde.addEventListener('click', (e) => {
+    if (e.detail === 0) {
+      mostrar();
+      nav.querySelector('.activa')?.focus();
+    }
+  });
+  addEventListener('blur', () => {
+    toques.clear();
+    punteros.clear();
+    gesto = null;
+    esperar();
+  });
+  new MutationObserver(actualizar).observe(cuerpo, { attributeFilter: ['class'] });
+  new ResizeObserver(() => {
+    if (nav.offsetHeight) cuerpo.style.setProperty('--alto-pestanas', nav.offsetHeight + 'px');
+  }).observe(nav);
+  mostrar();
+  return { actualizar };
+}
+const navegacionAndroid = APP ? iniciarNavegacionAndroid() : null;
 const pantallaApp = (si) => { try { APP?.pantallaEncendida(si); } catch { /* app vieja */ } };
 let bloqueo = null;
 let reposo = false, temporizadorReposo = null; // reposo: la PC no responde (ver "Reposo" más abajo)
@@ -1942,7 +2200,9 @@ let musica = null, musicaRecibida = 0;
 const subMusica = () => (musica ? [musica.artista, nombreApp(musica.app)].filter(Boolean).join(' · ') : '');
 const iconoMusica = () => (musica?.estado === 'Playing' ? 'M6.5 4.5h4v15h-4zM13.5 4.5h4v15h-4z' : 'M7 4.5v15L19.5 12z');
 function pintarMusica(m) {
+  if (musica?.idSesion !== m?.idSesion) mgArrastre = null;
   musica = m; musicaRecibida = Date.now();
+  pintarProgresoMusica();
   $('#musicaTitulo').textContent = m?.titulo || 'Nada sonando';
   const sub = subMusica();
   $('#musicaArtista').textContent = sub;
@@ -2010,12 +2270,63 @@ function pintarLetra(l) {
   letra = l;
   ponerLetra($('#letra'));
 }
-setInterval(() => {
-  const pos = posicionMusica();
+const mgPosicion = $('#mgPosicion');
+let mgArrastre = null;
+let mgPendiente = false;
+function mgPuedeBuscar() {
+  return !SOLO_LECTURA && musica?.permitePosicion && musica.idSesion && musica.duracion > 0;
+}
+function pintarProgresoMusica() {
   const dur = musica?.duracion || 0;
-  $('#mgProgreso').style.width = pos != null && dur > 0 ? `${pos / dur * 100}%` : '0';
-  $('#mgPos').textContent = pos != null ? mmss(pos) : '';
+  const avance = mgArrastre?.id === musica?.idSesion ? mgArrastre?.valor : null;
+  const pos = avance ?? posicionMusica();
+  const segundos = Math.max(0, Math.min(dur, pos ?? 0));
+  mgPosicion.disabled = !mgPuedeBuscar();
+  mgPosicion.max = dur || 1;
+  if (avance == null) mgPosicion.value = segundos;
+  mgPosicion.setAttribute('aria-valuetext', dur > 0 ? mmss(segundos) + ' de ' + mmss(dur) : 'Sin duración');
+  $('#mgProgreso').style.width = dur > 0 ? (segundos / dur * 100) + '%' : '0';
+  $('#mgPos').textContent = pos != null ? mmss(segundos) : '';
   $('#mgDur').textContent = dur > 0 ? mmss(dur) : '';
+}
+mgPosicion.addEventListener('pointerdown', () => {
+  if (mgPuedeBuscar()) mgArrastre = { id: musica.idSesion, valor: mgPosicion.valueAsNumber };
+});
+mgPosicion.addEventListener('input', () => {
+  if (mgPuedeBuscar() && (!mgArrastre || mgArrastre.id === musica.idSesion)) {
+    mgArrastre = { id: musica.idSesion, valor: mgPosicion.valueAsNumber };
+    pintarProgresoMusica();
+  }
+});
+mgPosicion.addEventListener('pointercancel', () => { mgArrastre = null; pintarProgresoMusica(); });
+mgPosicion.addEventListener('pointerup', () => setTimeout(() => {
+  if (!mgPendiente) { mgArrastre = null; pintarProgresoMusica(); }
+}, 0));
+mgPosicion.addEventListener('change', async () => {
+  const cambio = mgArrastre;
+  mgArrastre = null;
+  if (!mgPuedeBuscar() || cambio?.id !== musica.idSesion || mgPendiente) return pintarProgresoMusica();
+  mgPendiente = true;
+  try {
+    const r = await fetch('/api/musica/posicion', {
+      method: 'POST', headers: { 'Content-Type': 'application/json', 'X-Panel-Token': TOKEN },
+      body: JSON.stringify({ id: cambio.id, segundos: cambio.valor }),
+    });
+    if (!r.ok) throw new Error('Rechazado');
+    if (musica?.idSesion === cambio.id) {
+      musica.posicion = cambio.valor;
+      musica.edad = 0;
+      musicaRecibida = Date.now();
+    }
+  } catch {
+    aviso('El reproductor no pudo cambiar la posición.');
+  } finally {
+    mgPendiente = false;
+    pintarProgresoMusica();
+  }
+});
+setInterval(() => {
+  pintarProgresoMusica();
   seguirLetra($('#letra'));
 }, LIGERO ? 500 : 250);
 
@@ -3209,7 +3520,9 @@ const CQ = (window.CSS && CSS.supports && CSS.supports('container-type', 'size')
 function medirEscritorio() {
   for (const { pagina, rejilla } of Object.values(ESCRITORIOS)) {
     const estilo = getComputedStyle(pagina);
-    const alto = pagina.clientHeight - (parseFloat(estilo.paddingTop) + parseFloat(estilo.paddingBottom) || 14); // menos el relleno de arriba y abajo
+    const relleno = parseFloat(estilo.paddingTop) + parseFloat(estilo.paddingBottom);
+    const acciones = pagina.querySelector('.acciones-vista')?.offsetHeight || 0;
+    const alto = pagina.clientHeight - relleno - acciones;
     if (alto <= 0) continue;
     HUECO = parseFloat(getComputedStyle(rejilla).columnGap) || 8;
     const fila = Math.max(34, Math.floor((alto - (FILAS_VISTA - 1) * HUECO) / FILAS_VISTA * 100) / 100);
@@ -3835,6 +4148,8 @@ function pintarAjustes() {
   for (const b of $('#ajEspejo').children) b.classList.toggle('sel', (b.dataset.auto === '1') === prefs.espejoAuto);
   for (const b of $('#ajEsconder').children) b.classList.toggle('sel', (b.dataset.esc === '1') === prefs.espejoEsconder);
   for (const b of $('#ajLimpio').children) b.classList.toggle('sel', (b.dataset.limpio === '1') === Boolean(prefs.soloWidgets));
+  $('#ajPestanasAutoCaja').classList.toggle('oculto', !APP);
+  for (const b of $('#ajPestanasAuto').children) b.classList.toggle('sel', (b.dataset.pauto === '1') === Boolean(prefs.pestanasAuto));
   if (LIGERO) {
     $('#ajEquipo').classList.remove('oculto');
     $('#ajEquipo').textContent = `${EQUIPO.nombre || 'Este equipo'} usa el perfil ligero (${MOTIVO_LIGERO}): ${INICIO.avatar ? 'sin avatar 3D y ' : ''}el widget del video flotante no transmite (el video sí se abre a pantalla completa).`;
@@ -3901,6 +4216,13 @@ $('#ajLimpio').addEventListener('click', (e) => {
   ponerLimpio(); pintarEscritorio(); pintarAjustes(); guardarPrefs();
   if (prefs.soloWidgets) aviso('Pantalla limpia. Para volver: mantén presionado el Escritorio', 4500);
 });
+// Pestañas de la app: «Esconder solas» activa el auto-ocultar y la vista amplia (sin barra de
+// arriba) en Escritorio y Música. Apagado por defecto.
+$('#ajPestanasAuto').addEventListener('click', (e) => {
+  const b = e.target.closest('[data-pauto]'); if (!b || (b.dataset.pauto === '1') === Boolean(prefs.pestanasAuto)) return;
+  prefs.pestanasAuto = b.dataset.pauto === '1';
+  aplicarPrefs(); guardarPrefs();
+});
 // Video flotante: "Abrir solo" lo pone a pantalla completa al detectarlo; "Solo avisar" deja
 // el botón ▶ del encabezado (y el widget) para abrirlo cuando quieras.
 $('#ajEspejo').addEventListener('click', (e) => {
@@ -3935,6 +4257,11 @@ function aplicarPrefs() {
   aplicarApariencia();
   construirPestanas();
   ponerLimpio();
+  if (APP) { // «Pestañas: esconder solas» se aplica al momento
+    const actual = document.querySelector(`.pagina[data-id="${document.body.dataset.pagina || ''}"]`);
+    if (actual) colocarAccionesVista(actual);
+    navegacionAndroid?.actualizar();
+  }
   pintarBotones(botonesLista); // por si cambió «Iconos del tema / Emojis»
   pintarEscritorio();
   pintarAjustes();
