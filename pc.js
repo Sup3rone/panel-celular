@@ -22,6 +22,7 @@ const path = require('path');
 const crypto = require('crypto');
 const { spawn, execFile } = require('child_process');
 const actualizador = require('./actualizar');
+const iconos = require('./iconos');
 
 const MAX_CARPETAS = 10, MAX_CUERPO = 4096, MAX_CUERPO_AJUSTE = 256 * 1024;
 // Códigos de salida que entiende iniciar.cmd: 75 = volver a lanzar el panel; 76 = se cerró a
@@ -294,7 +295,8 @@ function crear(ctx) {
   const TOKEN_PC = crypto.randomBytes(16).toString('hex');
   const ORIGENES = new Set([`http://localhost:${puerto}`, `http://127.0.0.1:${puerto}`]);
   const ARCHIVO_CONFIG = path.join(raiz, 'config.json');
-  const PAGINA = fs.readFileSync(path.join(raiz, 'public', 'pc.html'), 'utf8').replace('{{TOKEN}}', TOKEN_PC);
+  const PAGINA = fs.readFileSync(path.join(raiz, 'public', 'pc.html'), 'utf8').replace('{{TOKEN}}', TOKEN_PC)
+    .replace('{{ICONOS}}', () => iconos.paraPagina()); // los mismos iconos de línea del celular (iconos.js)
   const CLAVES = { fotos: 'carpetasFotos', video: 'carpetasVideo' };
   let ventanaVista = 0; // última vez que la ventanita pidió algo (para no abrir otra al reiniciar)
   const act = actualizador.crear({ raiz, log }); // «Buscar actualización» (actualizar.js)

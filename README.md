@@ -80,7 +80,7 @@ solo su clave (escritura atómica; el resto del archivo y su formato quedan igua
 |---|---|---|
 | **Botones** | `botones`: lista por grupos; **Agregar…**, **Editar**, **Quitar** (dos clics), ▲ ▼ por botón (dentro de su grupo) y por grupo. El editor tiene texto, icono, grupo, tipo (`teclas`, `abrir`, `macro`, `sistema`), color, confirmar y, en «Avanzado», el `id` (vacío = se genera). Para `abrir`: campo de texto y **Elegir archivo…** / **Elegir carpeta…** (diálogo de Windows). Las macros: pasos teclas / escribir / esperar / abrir, hasta 40, con ▲ ▼ ✕ | Se rehace el mapa de botones y sale el evento `config`: la pestaña Control y los widgets se redibujan. Un widget cuyo grupo ya no existe vuelve a «todos». Un error (tecla desconocida, id repetido, espera fuera de rango…) se muestra bajo su campo o su paso y no se guarda nada |
 | **Equipos** | `equipos.<serie>.nombre` y `.perfil` (Completo, Ligero o Automático = sin la clave); **Olvidar** borra su entrada (no se puede si lo usa `red`). `internetPorCable` y `wifi` del equipo se conservan. Arriba, **Por Wi-Fi (app Android)**: el interruptor «Usar el panel por Wi-Fi» (`wifi`), **Emparejar celular por Wi-Fi** (QR + código) y la lista de equipos emparejados con **Quitar** (ver *Por Wi-Fi con emparejamiento*) | La página de ese equipo recibe `recargar` y se vuelve a cargar con su nombre y perfil nuevos. El Wi-Fi se abre o se cierra al momento |
-| **Ajustes** | `clima` (ciudad → coordenadas con el geocodificador de Open-Meteo, el mismo de `/configurar`; o coordenadas a mano; vacío = sin clima), `descansoMinutos` (1, 3, 5, 10 o **Nunca = 0**), `abrirAlConectar`, `letras`, `disco` (menú con las unidades de la PC) | Clima: se vuelve a pedir ya. Descanso: evento `config`. Letras: al apagar se quita la letra en pantalla. Disco: en el siguiente dato de `sistema` |
+| **Ajustes** | `clima` (ciudad → coordenadas con el geocodificador de Open-Meteo, el mismo de `/configurar`; o coordenadas a mano; vacío = sin clima), `descansoMinutos` (1, 3, 5, 10 o **Nunca = 0**), `abrirAlConectar`, `letras`, `musica.botonSpotify` (el botón «Abrir Spotify» del celular), `disco` (menú con las unidades de la PC) | Clima: se vuelve a pedir ya. Descanso: evento `config`. Letras: al apagar se quita la letra en pantalla. Disco: en el siguiente dato de `sistema` |
 | **Discord** | `discord.clientId` y el Client Secret (`discord-secreto.json`). El secreto solo se escribe: no vuelve al navegador ni sale en el log. **Guía paso a paso** abre `/configurar` en el navegador. **Quitar Discord** borra la clave, el secreto y el permiso | Se cierra la conexión anterior y se crea otra con los datos nuevos |
 | **Claude** (solo con `claudeCode`) | `permisosDesdeCelular`, `permisosSegundos` (15–120 en el menú; el servidor admite 10–300) e `ignorarCarpetas` | Al momento (`permiso.mjs` lee `config.json` en cada pregunta) |
 
@@ -618,6 +618,21 @@ tamaño que quieras, todo desde el celular (en horizontal):
 - *Restablecer* (dos toques) vuelve al diseño inicial. En vertical los widgets se apilan en una
   columna y no se puede editar.
 
+### Pantalla limpia (solo widgets)
+
+*Ajustes → Pantalla limpia → Solo widgets* (`soloWidgets` en `preferencias.json`, apagado de
+fábrica) quita la barra de arriba y las pestañas: el Escritorio llena la pantalla. Lo que decía
+la barra está en widgets: **Reloj**, **Clima** y el nuevo **Estado** (conexión con la PC,
+batería del equipo, la vía y el aviso del video flotante). Para moverte:
+
+- Deslizar entre páginas sigue funcionando.
+- **Mantén presionado el Escritorio** (~0,6 s, fuera de un botón) y sale una hoja con *Editar
+  escritorio*, *Ajustes*, *Mostrar barras* (apaga el modo) y las demás páginas.
+- Un escritorio vacío muestra un botón **Opciones** que abre esa misma hoja.
+- Fuera del Escritorio queda una franja mínima arriba para volver a él y abrir la hoja.
+
+Como todas las preferencias, vale para todos los equipos que abren el panel.
+
 ### Escritorio 2
 
 La segunda pestaña es **otro escritorio igual de libre**, con su propia lista de widgets
@@ -1110,6 +1125,18 @@ pone tenue o claro el escritorio cuando el HDR está activo. Agregado el 2026-12
 - No es el brillo real de la pantalla (la luz del panel del monitor); ese se controla en el
   menú del monitor o, si lo soporta, por DDC/CI (no implementado).
 
+## Abrir Spotify desde el celular
+
+Junto a los controles de la música (pestañas Música y Control, y el widget Música) hay un botón
+**Abrir Spotify**: grande cuando no suena nada en la PC, chico (solo el icono) cuando sí. Pide
+`POST /api/spotify/abrir` (con el token, como cualquier botón; la red de solo lectura no puede)
+y la PC hace siempre lo mismo, sin aceptar nada de la petición: si Spotify ya está abierto lo
+trae al frente; si no, abre la app de la Microsoft Store
+(`shell:AppsFolder\SpotifyAB.SpotifyMusic_zpdnekdrzrea0!Spotify`), o `%APPDATA%\Spotify\Spotify.exe`,
+o el enlace `spotify:`. Se quita con `"musica": { "botonSpotify": false }` en `config.json`
+o en la ventanita (*Ajustes*). Para probar sin lanzar nada: `PANEL_SIN_LANZAR=1` (o
+`PANEL_PRUEBA=1`, que lo incluye): responde qué haría, con `"simulado": true`.
+
 ## Agregar o cambiar botones
 
 Lo normal: en la **ventanita de la PC, pestaña Botones** (se aplican sin reiniciar). También
@@ -1117,7 +1144,7 @@ se puede editar `config.json` a mano y pulsar **Reiniciar panel**. Las reglas so
 en los dos casos. Hay cuatro tipos:
 
 ```json
-{ "id": "captura", "texto": "Recorte", "icono": "✂️", "tipo": "teclas", "teclas": "win+shift+s" }
+{ "id": "captura", "texto": "Recorte", "icono": "tijeras", "tipo": "teclas", "teclas": "win+shift+s" }
 { "id": "claude",  "texto": "Claude",  "icono": "✳️", "tipo": "abrir",  "destino": "https://claude.ai" }
 { "id": "pestana-claude", "texto": "Pestaña Claude", "icono": "🌐", "tipo": "macro",
   "pasos": [ { "teclas": "ctrl+t" }, { "esperar": 400 }, { "escribir": "claude.ai\n" } ] }
@@ -1146,6 +1173,25 @@ Opciones para cualquier botón:
   orden en que aparecen en `config.json`). En horizontal, los grupos cortos van lado a lado.
 - `"color": "#d97757"`: tiñe el botón (formato `#rgb` o `#rrggbb`).
 - `"confirmar": true`: hay que tocarlo dos veces (en 3 s). Para lo peligroso, como `alt+f4`.
+
+### Iconos y colores de los botones
+
+`"icono"` puede ser el **nombre de un icono de línea** del panel (se dibuja con el color del
+tema), un emoji (como antes) o faltar: entonces el panel elige uno según lo que hace el botón
+(subir volumen, abrir una web, una macro…). En la ventanita, el editor trae la rejilla de
+iconos, **Automático** y una casilla para un emoji propio. Los nombres (están en `iconos.js`,
+la única lista, que usan el celular y la ventanita):
+
+`volumen-mas`, `volumen-menos`, `silencio`, `volumen`, `play`, `pausa`, `play-pausa`, `siguiente`, `anterior`, `musica`, `audifonos`, `microfono`, `spotify`, `camara`, `captura`, `tijeras`, `foto`, `video`, `escritorio`, `pantalla-apagada`, `ventanas`, `brillo`, `candado`, `apagar`, `reiniciar`, `suspender`, `ajustes`, `engranaje`, `grafica`, `reloj`, `carpeta`, `archivo`, `web`, `buscar`, `terminal`, `codigo`, `discord`, `mando`, `chat`, `correo`, `calculadora`, `casa`, `teclado`, `copiar`, `pegar`, `deshacer`, `editar`, `cerrar`, `rayo`, `estrella`, `generico`.
+
+En el celular, *Ajustes → Apariencia* decide cómo se ven (se guarda en `preferencias.json`):
+
+- **Colores** (`botonesColor`): *Del tema* (predeterminado; todos iguales, con el acento del
+  tema) o *Personalizados* (el `"color"` de cada botón tiñe solo su icono y su borde).
+- **Texto** (`botonesTexto`): *Icono y texto* o *Solo iconos* (más botones por fila).
+- **Emojis de la PC** (`botonesIcono`): *Iconos del tema* cambia los emojis conocidos (🔊, ✂️,
+  📋…) por su dibujo equivalente; *Emojis tal cual* los deja como están. Un emoji sin
+  equivalente siempre se ve tal cual.
 
 Si `config.json` tiene un error, el servidor no arranca y dice qué botón y qué paso fallan
 (desde la ventanita el error sale bajo el campo y no se guarda). Límites: 120 botones, `id` de

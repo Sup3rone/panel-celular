@@ -26,6 +26,7 @@ const ventanaPC = require('./pc');
 const configurar = require('./configurar');
 const certificado = require('./certificado');
 const qr = require('./qr');
+const iconos = require('./iconos');
 
 const RAIZ = __dirname;
 const ARCHIVO_CONFIG = path.join(RAIZ, 'config.json');
@@ -34,11 +35,13 @@ const ARCHIVO_CONFIG = path.join(RAIZ, 'config.json');
 //   PANEL_SIN_ADB=1          no ejecuta adb: ningún celular se conecta ni se le abre Chrome
 //   PANEL_SIN_NAVEGADOR=1    no abre el navegador de la PC en el primer arranque
 //   PANEL_SIN_AUXILIAR=1     no arranca worker.ps1 (sin teclas, música, procesos ni video flotante)
-//   PANEL_PRUEBA=1           las tres anteriores a la vez
+//   PANEL_SIN_LANZAR=1       «Abrir Spotify» no lanza nada: solo contesta qué habría hecho
+//   PANEL_PRUEBA=1           las cuatro anteriores a la vez
 const PRUEBA = process.env.PANEL_PRUEBA === '1';
 const SIN_ADB = PRUEBA || process.env.PANEL_SIN_ADB === '1';
 const SIN_NAVEGADOR = PRUEBA || process.env.PANEL_SIN_NAVEGADOR === '1';
 const SIN_AUXILIAR = PRUEBA || process.env.PANEL_SIN_AUXILIAR === '1';
+const SIN_LANZAR = PRUEBA || process.env.PANEL_SIN_LANZAR === '1';
 // Solo para probar el acceso por Wi-Fi sin Wi-Fi: PANEL_WIFI_LOCAL=1 hace que su servidor HTTPS
 // escuche también en 127.0.0.1 (se llega con `adb reverse tcp:<puerto wifi> tcp:<puerto wifi>`).
 const WIFI_LOCAL = process.env.PANEL_WIFI_LOCAL === '1';
@@ -237,6 +240,47 @@ function accionSistema(accion) {
     return;
   }
   throw new Error('Acción de sistema desconocida');
+}
+
+// ---------- «Abrir Spotify» (botón de la música del celular) ----------
+//   "musica": { "botonSpotify": false }   esconde el botón (por defecto se muestra)
+// El celular solo puede pedir «abre Spotify»: aquí no entra ningún dato suyo. Lo que se lanza
+// es fijo y se elige en esta PC: la app de Microsoft Store si está instalada, si no el
+// instalador clásico (%APPDATA%\Spotify\Spotify.exe) y, si no hay ninguno, el enlace spotify:
+// (Windows ofrece instalarla). Si Spotify ya estaba abierto, lanzarlo otra vez solo trae su
+// ventana al frente (es de una sola instancia). Siempre con lista de argumentos, sin shell.
+function validarMusica(m) {
+  if (m == null) return { botonSpotify: true };
+  const mal = (x) => { throw new Error(`config.json, "musica": ${x}`); };
+  if (typeof m !== 'object' || Array.isArray(m)) mal('debe ser un objeto, p. ej. { "botonSpotify": false }');
+  for (const k of Object.keys(m)) if (k !== 'botonSpotify') mal(`clave desconocida "${k}" (usa botonSpotify)`);
+  if (m.botonSpotify != null && typeof m.botonSpotify !== 'boolean') mal('"botonSpotify" debe ser true o false');
+  return { botonSpotify: m.botonSpotify !== false };
+}
+let MUSICA_CFG = validarMusica(config.musica);
+const SPOTIFY_TIENDA = 'SpotifyAB.SpotifyMusic_zpdnekdrzrea0';
+function metodoSpotify() {
+  const local = process.env.LOCALAPPDATA, roaming = process.env.APPDATA;
+  if (local && fs.existsSync(path.join(local, 'Packages', SPOTIFY_TIENDA))) return { metodo: 'tienda', exe: 'explorer.exe', args: [`shell:AppsFolder\\${SPOTIFY_TIENDA}!Spotify`] };
+  const exe = roaming ? path.join(roaming, 'Spotify', 'Spotify.exe') : '';
+  if (exe && fs.existsSync(exe)) return { metodo: 'exe', exe, args: [] };
+  return { metodo: 'enlace', exe: 'explorer.exe', args: ['spotify:'] };
+}
+const spotifyAbierto = () => new Promise((ok) => execFile('tasklist.exe', ['/FI', 'IMAGENAME eq Spotify.exe', '/FO', 'CSV', '/NH'],
+  { windowsHide: true, timeout: 4000 }, (e, salida) => ok(!e && /^"Spotify\.exe"/im.test(String(salida)))));
+let spotifyUltimo = 0;
+async function abrirSpotify() {
+  const yaAbierto = await spotifyAbierto();
+  const { metodo, exe, args } = metodoSpotify();
+  if (SIN_LANZAR) return { metodo, yaAbierto, simulado: true };
+  // Varios toques seguidos (o varios equipos a la vez) cuentan como uno.
+  if (Date.now() - spotifyUltimo < 3000) return { metodo, yaAbierto, repetido: true };
+  spotifyUltimo = Date.now();
+  const hijo = spawn(exe, args, { detached: true, stdio: 'ignore', windowsHide: true });
+  hijo.on('error', (e) => log('Abrir Spotify falló:', e.message));
+  hijo.unref();
+  log(`Música: abrir Spotify (${metodo}${yaAbierto ? '; ya estaba abierto: al frente' : ''})`);
+  return { metodo, yaAbierto };
 }
 
 const macrosEnCurso = new Set();
@@ -1438,6 +1482,12 @@ const FUENTES = ['original', 'redondeada', 'condensada', 'mono', 'jetbrains', 'v
 const SUPERFICIES = ['normal', 'plana', 'sinborde', 'vidrio'];
 const BARRAS = ['tema', 'lisas', 'segmentos'];
 const MEDIDORES = ['barra', 'anillo'];
+// Botones de atajos: color (el del tema, o el "color" de cada botón de config.json), si llevan
+// su texto debajo del icono, y qué se hace con un "icono" que es un emoji (pasarlo al icono de
+// línea equivalente, o dejarlo tal cual).
+const BOTONES_COLOR = ['tema', 'propios'];
+const BOTONES_TEXTO = ['visible', 'oculto'];
+const BOTONES_ICONO = ['tema', 'emoji'];
 // ---------- Avatar (personaje 3D del proyecto avatar-harness; apagado sin "avatar" en config.json) ----------
 //   "avatar": { "carpeta": "..\\avatar-harness" }   (o true: esa misma carpeta, junto a la del panel)
 // El widget "avatar" se dibuja en el celular con el mismo código de la app de escritorio: aquí
@@ -1474,6 +1524,8 @@ const WIDGETS = {
   reloj: [2, 2], cpu: [2, 2], ram: [2, 2], gpu: [2, 2], disco: [2, 2], musica: [3, 2], letra: [3, 2],
   claude: [3, 2], agentes: [3, 2], procesos: [3, 2], 'procesos-ram': [3, 2], clima: [2, 2], pomodoro: [2, 2], botones: [2, 2], bateria: [2, 2], espejo: [3, 2],
   avatar: [3, 3], discord: [3, 3], hdr: [3, 2], pantallas: [2, 2],
+  // Conexión con la PC, batería y vía: lo que muestra la barra de arriba, para la pantalla limpia.
+  estado: [2, 1],
 };
 for (const [tipo, hay] of Object.entries(WIDGETS_EXTRA)) if (!hay) delete WIDGETS[tipo];
 const GRUPOS_BOTONES = new Set((config.botones || []).map((b) => b.grupo).filter((g) => typeof g === 'string' && g));
@@ -1550,6 +1602,9 @@ function escritorioInicial() {
 const preferenciasIniciales = () => ({
   version: 1, tema: 'amoled', tamano: 'normal', acento: 'tema', radio: 'normal',
   fuente: FUENTES[0], superficie: SUPERFICIES[0], barras: BARRAS[0], medidor: MEDIDORES[0],
+  botonesColor: BOTONES_COLOR[0], botonesTexto: BOTONES_TEXTO[0], botonesIcono: BOTONES_ICONO[0],
+  // Pantalla limpia: sin la barra de arriba ni las pestañas; solo el Escritorio y sus widgets.
+  soloWidgets: false,
   // Video flotante de la PC: true = se abre solo a pantalla completa; false = solo avisa.
   espejoAuto: true,
   // true = mientras el celular muestra el video, la ventana flotante se esconde en la PC.
@@ -1576,7 +1631,7 @@ function validarPreferencias(o, alCargar = false) {
     return v;
   };
   if (!esObjeto(o)) mal('Se esperaba un objeto');
-  soloClaves(o, ['version', 'tema', 'tamano', 'acento', 'radio', 'fuente', 'superficie', 'barras', 'medidor', 'espejoAuto', 'espejoEsconder', 'avatar', 'pestanas', 'escritorio', 'escritorio2'], 'preferencias');
+  soloClaves(o, ['version', 'tema', 'tamano', 'acento', 'radio', 'fuente', 'superficie', 'barras', 'medidor', 'botonesColor', 'botonesTexto', 'botonesIcono', 'soloWidgets', 'espejoAuto', 'espejoEsconder', 'avatar', 'pestanas', 'escritorio', 'escritorio2'], 'preferencias');
   if (alCargar) o = { ...preferenciasIniciales(), ...o };
   if (o.version !== 1) mal('Versión de preferencias desconocida');
   if (!TEMAS.includes(o.tema)) mal(`Tema desconocido (usa ${TEMAS.join(', ')})`);
@@ -1591,6 +1646,13 @@ function validarPreferencias(o, alCargar = false) {
   if (!SUPERFICIES.includes(superficie)) mal(`Superficie desconocida (usa ${SUPERFICIES.join(', ')})`);
   if (!BARRAS.includes(barras)) mal(`Tipo de barras desconocido (usa ${BARRAS.join(', ')})`);
   if (!MEDIDORES.includes(medidor)) mal(`Medidor desconocido (usa ${MEDIDORES.join(', ')})`);
+  // Y con estas (2026-12-09): una página abierta desde antes no las manda.
+  const botonesColor = o.botonesColor ?? BOTONES_COLOR[0], botonesTexto = o.botonesTexto ?? BOTONES_TEXTO[0], botonesIcono = o.botonesIcono ?? BOTONES_ICONO[0];
+  if (!BOTONES_COLOR.includes(botonesColor)) mal(`Color de botones desconocido (usa ${BOTONES_COLOR.join(', ')})`);
+  if (!BOTONES_TEXTO.includes(botonesTexto)) mal(`Texto de botones desconocido (usa ${BOTONES_TEXTO.join(', ')})`);
+  if (!BOTONES_ICONO.includes(botonesIcono)) mal(`Iconos de botones desconocidos (usa ${BOTONES_ICONO.join(', ')})`);
+  const soloWidgets = o.soloWidgets ?? false;
+  if (typeof soloWidgets !== 'boolean') mal('"soloWidgets" debe ser true o false');
   if (typeof o.espejoAuto !== 'boolean') mal('"espejoAuto" debe ser true o false');
   if (typeof o.espejoEsconder !== 'boolean') mal('"espejoEsconder" debe ser true o false');
 
@@ -1631,7 +1693,7 @@ function validarPreferencias(o, alCargar = false) {
   const escritorio = validarEscritorio(o.escritorio, 'El escritorio', alCargar, mal, esObjeto, soloClaves, entero);
   const escritorio2 = validarEscritorio(o.escritorio2, 'El escritorio 2', alCargar, mal, esObjeto, soloClaves, entero);
   return {
-    version: 1, tema: o.tema, tamano: o.tamano, acento, radio, fuente, superficie, barras, medidor, espejoAuto: o.espejoAuto, espejoEsconder: o.espejoEsconder,
+    version: 1, tema: o.tema, tamano: o.tamano, acento, radio, fuente, superficie, barras, medidor, botonesColor, botonesTexto, botonesIcono, soloWidgets, espejoAuto: o.espejoAuto, espejoEsconder: o.espejoEsconder,
     avatar: { outfit: avatar.outfit, gorro: avatar.gorro, capa: avatar.capa }, pestanas, escritorio, escritorio2,
   };
 }
@@ -1691,7 +1753,8 @@ function guardarPreferencias(nuevas) {
 }
 
 // ---------- Servidor HTTP ----------
-const PAGINA_BASE = fs.readFileSync(path.join(RAIZ, 'public', 'index.html'), 'utf8');
+// Los iconos de línea (iconos.js) van incrustados: la página no carga ningún script externo.
+const PAGINA_BASE = fs.readFileSync(path.join(RAIZ, 'public', 'index.html'), 'utf8').replace('{{ICONOS}}', () => iconos.paraPagina());
 const PAGINA = PAGINA_BASE.replace('{{TOKEN}}', TOKEN);
 const PAGINA_RED = PAGINA_BASE.replace('{{TOKEN}}', TOKEN_RED);
 // La página lleva incrustadas las preferencias para pintarse ya con su tema y sus pestañas.
@@ -1712,9 +1775,12 @@ function paginaConPreferencias(url, red, vias) {
     .replace('{{BARRAS}}', preferencias.barras).replace('{{MEDIDOR}}', preferencias.medidor).replace('{{INICIO}}', () => inicio);
 }
 const PAGINA_CAMARA = fs.readFileSync(path.join(RAIZ, 'public', 'camara.html'), 'utf8').replace('{{TOKEN}}', TOKEN);
-// Al celular solo va lo necesario para pintar: nunca las teclas, textos ni rutas.
-const aPublicos = (lista) => (lista || []).map(({ id, texto, icono, color, grupo, confirmar, tipo }) =>
-  ({ id, texto, icono, color, grupo, confirmar: !!confirmar, macro: tipo === 'macro' }));
+// Al celular solo va lo necesario para pintar: nunca las teclas, textos ni rutas. "auto" es el
+// icono de línea que le toca a un botón sin "icono" (iconos.js lo deduce de lo que hace).
+const aPublicos = (lista) => (lista || []).map((b) => {
+  const { id, texto, icono, color, grupo, confirmar, tipo } = b;
+  return { id, texto, icono, auto: iconos.iconoAutomatico(b), color, grupo, confirmar: !!confirmar, macro: tipo === 'macro' };
+});
 let botonesPublicos = aPublicos(config.botones);
 
 // Tipos de letra incluidos (public/fuentes, licencia SIL OFL; ver los OFL-*.txt de esa carpeta).
@@ -1735,7 +1801,7 @@ const MAX_PANELES_RED = 4;
 const RUTAS_SOLO_LOCAL = new Set(['/camara', '/api/permiso', '/api/wifi/vincular']);
 
 // Lo que va en el evento "config" de cada página (también cuando cambian las carpetas de fotos).
-const eventoConfig = (lectura) => ({ botones: botonesPublicos, descansoMinutos: config.descansoMinutos ?? 3, fotos: !lectura && CARPETAS_FOTO.length > 0 });
+const eventoConfig = (lectura) => ({ botones: botonesPublicos, descansoMinutos: config.descansoMinutos ?? 3, fotos: !lectura && CARPETAS_FOTO.length > 0, spotify: !lectura && MUSICA_CFG.botonSpotify });
 // La ventanita de la PC (/pc) y los tiempos de apagado de pantalla: todo está en pc.js. Aquí
 // solo se le presta lo que necesita ver (equipos, Discord, carpetas) y cómo avisar a las páginas.
 const pc = ventanaPC.crear({
@@ -2120,6 +2186,17 @@ function atender(req, res, red) {
         responder(200, { ok: true });
       }, (e) => responder(502, { ok: false, error: e.message }));
     }, () => responder(413, { ok: false, error: 'Demasiado grande' }));
+    return;
+  }
+
+  // «Abrir Spotify» en la PC: mismas reglas que /api/boton (token de la página; nunca por la red
+  // de casa, que ya cortó RUTAS_RED). No lee nada de la petición: lo que se lanza es fijo.
+  if (req.method === 'POST' && url.pathname === '/api/spotify/abrir') {
+    if (req.headers['x-panel-token'] !== token) { res.writeHead(403); return res.end(); }
+    req.resume();
+    const responder = (codigo, datos) => { res.writeHead(codigo, { 'Content-Type': 'application/json', 'Cache-Control': 'no-store' }); res.end(JSON.stringify(datos)); };
+    if (!MUSICA_CFG.botonSpotify) return responder(404, { ok: false, error: 'El botón de Spotify está apagado en la PC' });
+    abrirSpotify().then((r) => responder(200, { ok: true, ...r }), (e) => { log('Abrir Spotify falló:', e.message); responder(500, { ok: false, error: 'La PC no pudo abrir Spotify' }); });
     return;
   }
 
@@ -3070,6 +3147,8 @@ function ajustesParaPC() {
   const clima = config.clima && typeof config.clima === 'object' ? config.clima : {};
   return {
     botones: Array.isArray(config.botones) ? config.botones : [],
+    // El icono que le toca a cada botón que no dice ninguno (mismo orden que "botones").
+    iconosAuto: (Array.isArray(config.botones) ? config.botones : []).map((b) => iconos.iconoAutomatico(b)),
     teclas: Object.keys(VK), acciones: ACCIONES_SISTEMA, maxPasos: MAX_PASOS, maxEspera: MAX_ESPERA,
     equipos: [...new Set([...EQUIPOS_CONFIG.keys(), ...equipos.keys()])].map((serie) => {
       const c = EQUIPOS_CONFIG.get(serie) || {}, eq = equipos.get(serie);
@@ -3083,6 +3162,7 @@ function ajustesParaPC() {
     descansoMinutos: config.descansoMinutos ?? 3, descansos: DESCANSOS,
     abrirAlConectar: config.abrirAlConectar !== false,
     letras: Boolean(config.letras),
+    botonSpotify: MUSICA_CFG.botonSpotify,
     discord: { clientId: DISCORD_CFG ? DISCORD_CFG.clientId : '', haySecreto: fs.existsSync(path.join(RAIZ, 'discord-secreto.json')) },
     // null = Claude Code apagado en esta PC: la ventanita no muestra esa sección.
     claude: CLAUDE ? {
@@ -3191,6 +3271,14 @@ async function cambiarAjuste(clave, valor) {
       if (!valor) actualizarLetra(null); // quita la letra que hubiera; al encender, vuelve con el siguiente sondeo de la música
       log(`Ventanita: letras de canciones → ${valor ? 'sí' : 'no'}`);
       return;
+    case 'botonSpotify': {
+      const nueva = { ...(esObjeto(config.musica) ? config.musica : {}), botonSpotify: booleano() };
+      guardarConfig({ musica: nueva });
+      MUSICA_CFG = validarMusica(nueva);
+      avisarConfig();
+      log(`Ventanita: botón «Abrir Spotify» → ${valor ? 'sí' : 'no'}`);
+      return;
+    }
     case 'discord': {
       // El Client Secret solo se escribe en discord-secreto.json: no se devuelve ni se anota.
       const errores = {};
@@ -3262,6 +3350,7 @@ servidor.listen(PUERTO, '127.0.0.1', () => {
   if (CLAUDE) log(`Sesiones de Claude Code: ${DIRS_CLAUDE.join(', ')}`);
   cargarOutfits();
   pc.iniciar();
+  if (SIN_LANZAR) log('MODO DE PRUEBA: «Abrir Spotify» no lanza nada');
   if (SIN_AUXILIAR) log('MODO DE PRUEBA: sin worker.ps1 (teclas, música, procesos y video flotante apagados)');
   if (SIN_ADB) log('MODO DE PRUEBA: sin adb; ningún celular se conecta');
   else { revisarEquipos(); setInterval(revisarEquipos, 5000); iniciarGnirehtet(); }
