@@ -432,8 +432,8 @@
   :root { --spotify: #1ed760; }
   :root[data-tema="claro"] { --spotify: #12853b; }
   .controles .abrir-spotify { display: none; gap: 8px; padding: 0 8px; min-width: 0; }
-  html.con-spotify .controles { grid-template-columns: 1fr 1.4fr 1fr calc(52px * var(--e)); }
-  html.con-spotify .controles .abrir-spotify { display: flex; }
+  html.con-spotify .controles:not(.mg-controles) { grid-template-columns: 1fr 1.4fr 1fr calc(52px * var(--e)); }
+  html.con-spotify .controles:not(.mg-controles) .abrir-spotify { display: flex; }
   .controles .abrir-spotify svg { fill: none; stroke: var(--spotify); }
   .abrir-spotify span { display: none; min-width: 0; font-size: calc(15px * var(--e)); font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
   html.con-spotify .sin-musica .controles { grid-template-columns: 1fr 1.4fr 1fr; }
@@ -566,6 +566,13 @@
   /* Música */
   .musica-grande { display: grid; grid-template-columns: 1fr; gap: 16px; height: 100%; }
   .mg-info { display: flex; flex-direction: column; gap: 10px; }
+  .mg-info .mg-controles { width: 100%; }
+  html.con-spotify .mg-info.sin-musica .abrir-spotify {
+    display: flex; justify-self: center; height: 44px; padding-inline: 12px;
+    border-color: var(--borde); color: var(--tenue);
+  }
+  .mg-controles .abrir-spotify svg { width: 18px; height: 18px; }
+  .mg-controles .abrir-spotify span { font-size: calc(13px * var(--e)); }
   .mg-titulo { font-size: calc(24px * var(--e)); font-weight: 700; line-height: 1.2; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
   .mg-artista { color: var(--tenue); font-size: calc(15px * var(--e)); }
   .mg-barra { height: var(--alto-barra, 4px); background: var(--borde); border-radius: var(--r-barra, 2px); overflow: hidden; margin-top: 8px; }
@@ -1218,7 +1225,7 @@
         <div id="mgArtista" class="mg-artista"></div>
         <div class="mg-barra"><i id="mgProgreso"></i></div>
         <div class="mg-tiempos"><span id="mgPos">0:00</span><span id="mgDur">0:00</span></div>
-        <div class="controles">
+        <div class="controles mg-controles">
           <button data-boton="musica:prev" aria-label="Anterior"><svg viewBox="0 0 24 24"><path d="M6 5h2v14H6zM20 5v14L9.5 12z"/></svg></button>
           <button data-boton="musica:play_pause" class="principal" aria-label="Reproducir o pausar"><svg viewBox="0 0 24 24"><path class="icono-play" d="M7 4.5v15L19.5 12z"/></svg></button>
           <button data-boton="musica:next" aria-label="Siguiente"><svg viewBox="0 0 24 24"><path d="M16 5h2v14h-2zM4 5v14l10.5-7z"/></svg></button>
@@ -1946,7 +1953,7 @@ function pintarMusica(m) {
   const url = urlPortada();
   if (url) new Image().src = url; // se descarga ya; las capas la toman de la caché
   document.querySelectorAll('.tarjeta.musica, .mg-info, .w-musica').forEach((el) => ponerPortada(el, 'con-portada'));
-  // Sin sesión de música en la PC, «Abrir Spotify» pasa de botón chico a botón grande.
+  // Una sesión en pausa sigue activa: «sin-musica» indica que la PC no reporta sesión.
   document.querySelectorAll('.tarjeta.musica, .mg-info').forEach((el) => el.classList.toggle('sin-musica', !m));
   const pag = document.querySelector('.pagina[data-id="musica"]');
   if (pag) ponerPortada(pag, 'con-fondo');
