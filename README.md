@@ -1144,6 +1144,15 @@ pone tenue o claro el escritorio cuando el HDR está activo. Agregado el 2026-12
 - No es el brillo real de la pantalla (la luz del panel del monitor); ese se controla en el
   menú del monitor o, si lo soporta, por DDC/CI (no implementado).
 
+## Portada y canciones recientes
+
+**Música** muestra la portada completa como fondo de una tarjeta cuadrada, con los controles
+superpuestos. El borde de la portada se funde suavemente con el fondo. En horizontal,
+la letra queda más cerca de la portada y el verso activo aparece en blanco con una ampliación suave.
+El icono **Recientes**
+muestra hasta 20 pistas que sonaron desde el último arranque del panel, con su portada cuando esté disponible. El historial queda en
+memoria y se borra al reiniciar.
+
 ## Abrir Spotify desde el celular
 
 En la pestaña **Música**, los controles de reproducción quedan centrados. Debajo aparece el botón
