@@ -783,6 +783,26 @@ async function leerPortada(m) {
   } catch { /* sin portada: se reintenta en el siguiente ciclo si quedan intentos */ }
 }
 
+const recientesMusica = [];
+function guardarReciente(m) {
+  if (!m?.titulo || !m.idSesion) return;
+  let pista = recientesMusica.find(p => p.id === m.idSesion);
+  if (!pista) {
+    if (m.estado !== 'Playing') return;
+    pista = { id: m.idSesion, titulo: m.titulo, artista: m.artista };
+    recientesMusica.unshift(pista);
+    if (recientesMusica.length > 20) recientesMusica.pop();
+  }
+  if (m.portada && portada.buf) {
+    pista.portada = { id: m.portada, buf: portada.buf, tipo: portada.tipo };
+    let bytes = 0;
+    for (const reciente of recientesMusica) {
+      const tam = reciente.portada?.buf.length || 0;
+      if (bytes + tam > 12 * 1024 * 1024) delete reciente.portada;
+      else bytes += tam;
+    }
+  }
+}
 let ultimoMusicaComparable;
 async function actualizarMusica() {
   try {
@@ -790,6 +810,7 @@ async function actualizarMusica() {
     const m = r.ok ? r.musica : null;
     await leerPortada(m);
     if (m) m.portada = portada.id;
+    guardarReciente(m);
     if (m) {
       // Sin línea de tiempo (algunas apps no la dan) no hay posición; si la hay, se manda su
       // antigüedad en ms para que el celular calcule sin depender de que su reloj coincida.
@@ -2010,11 +2031,18 @@ function atender(req, res, red) {
   }
 
   // Portada de lo que suena (la URL lleva su id: "v"; si ya cambió de canción, 404).
+  if (req.method === 'GET' && url.pathname === '/api/musica/recientes') {
+    if (req.headers['x-panel-token'] !== token) { res.writeHead(403); return res.end(); }
+    res.writeHead(200, { 'Content-Type': 'application/json; charset=utf-8', 'Cache-Control': 'no-store' });
+    return res.end(JSON.stringify(recientesMusica.map(p => ({ titulo: p.titulo, artista: p.artista, portada: p.portada?.id }))));
+  }
   if (req.method === 'GET' && url.pathname === '/api/musica/portada') {
     if (url.searchParams.get('t') !== token) { res.writeHead(403); return res.end(); }
-    if (!portada.buf || url.searchParams.get('v') !== portada.id) { res.writeHead(404, { 'Cache-Control': 'no-store' }); return res.end(); }
-    res.writeHead(200, { 'Content-Type': portada.tipo, 'Content-Length': portada.buf.length, 'Cache-Control': 'private, max-age=86400', 'X-Content-Type-Options': 'nosniff' });
-    return res.end(portada.buf);
+    const id = url.searchParams.get('v');
+    const imagen = portada.buf && id === portada.id ? portada : recientesMusica.find(p => p.portada?.id === id)?.portada;
+    if (!imagen) { res.writeHead(404, { 'Cache-Control': 'no-store' }); return res.end(); }
+    res.writeHead(200, { 'Content-Type': imagen.tipo, 'Content-Length': imagen.buf.length, 'Cache-Control': 'private, max-age=86400', 'X-Content-Type-Options': 'nosniff' });
+    return res.end(imagen.buf);
   }
 
   if (req.method === 'GET' && url.pathname === '/api/fotos') {

@@ -757,7 +757,7 @@
     .app-android .videos { grid-template-columns: repeat(auto-fill, minmax(min(184px, 100%), 1fr)); }
     .app-android .ajustes { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: clamp(12px, 2vw, 24px); }
     .app-android .pagina[data-id="musica"] { padding-bottom: 10px; }
-    .app-android .pagina[data-id="musica"] .mg-fondo { border-radius: 0; }
+    .pagina[data-id="musica"] .letra { -webkit-mask-image:none; mask-image:none; }
     .app-android .musica-grande {
       grid-template-columns: minmax(0, 1.15fr) minmax(0, 1fr);
       align-items: center; gap: clamp(12px, 3vw, 34px);
@@ -779,6 +779,86 @@
   }
   @media (prefers-reduced-motion: reduce) {
     .app-android :is(.mg-info, .letra) { transition: none; }
+  }
+
+  .musica-grande .mg-info {
+    position:relative; isolation:isolate; overflow:hidden; display:flex; flex-direction:column; justify-content:flex-end;
+    width:min(100%,420px); aspect-ratio:1; min-height:0; margin-inline:auto; padding:0;
+    border-radius:calc(var(--r) + 7px); background:var(--tarjeta);
+  }
+  .mg-caratula { position:absolute; inset:0; z-index:-2; display:grid; place-items:center; overflow:hidden;
+    background:var(--tarjeta); color:var(--tenue); font-size:44px; }
+  .mg-caratula > * { grid-area:1/1; }
+  .mg-caratula > span { align-self:start; margin-top:20%; }
+  .mg-caratula img { width:100%; height:100%; min-height:0; object-fit:contain; background:var(--fondo); }
+  .mg-con-caratula .mg-caratula img { background:var(--mg-color,var(--fondo)); }
+  .mg-con-caratula .mg-caratula::after {
+    content:''; position:absolute; inset:0; pointer-events:none;
+    --mg-borde-portada:var(--mg-color,var(--fondo));
+    background:
+      linear-gradient(to right,var(--mg-borde-portada),transparent 7px,transparent calc(100% - 7px),var(--mg-borde-portada)),
+      linear-gradient(to bottom,var(--mg-borde-portada),transparent 7px,transparent calc(100% - 7px),var(--mg-borde-portada));
+  }
+  .mg-datos { position:relative; display:grid; min-width:0; gap:5px; padding:clamp(10px,3vmin,18px); }
+  .mg-con-caratula::before {
+    content:''; position:absolute; inset:auto 0 0; height:46%; z-index:-1; pointer-events:none;
+    background:linear-gradient(180deg,transparent,rgba(0,0,0,.17) 48%,rgba(0,0,0,.36));
+  }
+  .mg-con-caratula :is(.mg-titulo,.mg-artista,.mg-tiempos) {
+    text-shadow:0 1px 3px #000, 0 0 5px #000b;
+  }
+  .mg-con-caratula :is(.mg-recientes,.mg-datos button:not(.principal)) svg {
+    filter:drop-shadow(0 1px 2px #000);
+  }
+  .mg-recientes { position:absolute; z-index:1; top:6px; right:6px; display:grid; place-items:center;
+    width:44px; height:44px; padding:0; border-radius:50%; }
+  .mg-recientes[hidden] { display:none; }
+  .mg-recientes svg { width:20px; height:20px; }
+  .mg-con-caratula .mg-recientes { color:white; background:#0006; border-color:#fff5; }
+  .pagina[data-id="musica"] { background-color:var(--mg-color,var(--fondo)); transition:background-color 320ms ease; }
+  .mg-color .letra p, .mg-con-caratula :is(.mg-titulo,.mg-datos button) { color:white; }
+  .mg-color .letra :is(.pasada,.letra-estado,.plana), .mg-con-caratula :is(.mg-artista,.mg-tiempos) { color:#fffd; }
+  #letra.con-tiempos p {
+    margin:8px calc(7.5% + 4px) 8px 4px; overflow-wrap:anywhere;
+    color:#dedede; transition:transform .3s ease-out;
+  }
+  #letra.con-tiempos p.actual { color:#ffffff; transform:scale(1.08); }
+  :root[data-tema="claro"] .pagina:not(.mg-color) #letra.con-tiempos {
+    background:#484848; border-radius:var(--r); padding-inline:12px;
+  }
+  .mg-con-caratula .mg-datos button { background:#0004; border-color:#fff7; }
+  .mg-con-caratula .mg-datos .principal { background:white; color:#161616; border-color:white; }
+  .mg-con-caratula .mg-posicion::before { background:#fff7; }
+  .mg-con-caratula .mg-progreso { background:white; box-shadow:0 1px 3px #0009; }
+  .mg-con-caratula .mg-posicion:focus-within { outline-color:white; }
+  .mg-historial { width:min(560px,100%); }
+  .mg-lista { display:grid; gap:8px; max-height:55vh; overflow-y:auto; padding:4px; }
+  .mg-pista { display:grid; grid-template-columns:44px minmax(0,1fr); align-items:center; gap:12px; padding:5px; }
+  .mg-miniatura { display:grid; place-items:center; overflow:hidden; width:44px; aspect-ratio:1; border-radius:8px; background:var(--hundido); color:var(--tenue); }
+  .mg-miniatura img { width:100%; height:100%; object-fit:contain; }
+  .mg-pista :is(b,small) { display:block; overflow-wrap:anywhere; }
+  .mg-pista small { color:var(--tenue); }
+  @media (orientation: landscape) {
+    body .musica-grande, body.app-android .musica-grande {
+      grid-template-columns:min(48%,calc(100vh - var(--borde-android,0px) - var(--reserva-pestanas,0px) - 18px),440px) minmax(0,1fr);
+      gap:clamp(12px,2vw,20px); align-items:start;
+    }
+    body.app-android .musica-grande { min-height:calc(100% - var(--reserva-pestanas)); }
+    body .musica-grande .mg-info, body.app-android .musica-grande .mg-info {
+      width:100%;
+      margin-inline:0 auto; justify-content:flex-end; padding:0; transform:none;
+    }
+    .musica-grande #letra {
+      align-self:center; transform:none; padding:10px 4px;
+      max-height:max(140px,calc(100vh - var(--borde-android,0px) - var(--reserva-pestanas,0px) - 18px));
+    }
+    body .mg-info .mg-titulo { font-size:clamp(18px,5vh,30px); }
+    .mg-info .mg-controles { gap:6px; }
+  }
+  @media (prefers-reduced-motion: reduce) {
+    .pagina[data-id="musica"], #letra.con-tiempos p { transition:none; }
+    #letra { scroll-behavior:auto; }
+    #letra.con-tiempos p.actual { transform:none; }
   }
 
   /* ---------- Pantalla limpia (Ajustes › solo widgets) ---------- */
@@ -1336,9 +1416,11 @@
   </section>
 
   <section class="pagina" data-id="musica" data-nombre="Música">
-    <div class="mg-fondo"></div>
     <div class="musica-grande">
       <div class="mg-info sin-musica">
+        <div class="mg-caratula"><span aria-hidden="true">♪</span><img id="mgCaratula" class="oculto" alt="Portada del álbum"></div>
+        <button id="mgRecientes" class="mg-recientes" type="button" aria-label="Recientes" title="Recientes"></button>
+        <div class="mg-datos">
         <div id="mgTitulo" class="mg-titulo">Nada sonando</div>
         <div id="mgArtista" class="mg-artista"></div>
         <div class="mg-posicion">
@@ -1352,6 +1434,7 @@
           <button data-boton="musica:next" aria-label="Siguiente"><svg viewBox="0 0 24 24"><path d="M16 5h2v14h-2zM4 5v14l10.5-7z"/></svg></button>
           <span data-pon-spotify></span>
         </div>
+      </div>
       </div>
       <div id="letra" class="letra"><p class="letra-estado">Pon música en la PC</p></div>
     </div>
@@ -1513,6 +1596,12 @@
   <div class="e-hoja">
     <div class="e-cabeza"><b>Agregar widget</b><button id="eListaCerrar" aria-label="Cerrar">✕</button></div>
     <div id="eOpciones" class="e-opciones"></div>
+  </div>
+</div>
+<div id="mgHistorial" class="e-lista oculto" role="dialog" aria-modal="true" aria-labelledby="mgHistorialTitulo">
+  <div class="e-hoja mg-historial">
+    <div class="e-cabeza"><b id="mgHistorialTitulo">Sonó en esta sesión</b><button id="mgCerrar" type="button" aria-label="Cerrar">✕</button></div>
+    <div id="mgLista" class="mg-lista" aria-live="polite"></div>
   </div>
 </div>
 <div id="hojaLimpia" class="e-lista oculto">
@@ -2199,6 +2288,111 @@ function nombreApp(id) {
 let musica = null, musicaRecibida = 0;
 const subMusica = () => (musica ? [musica.artista, nombreApp(musica.app)].filter(Boolean).join(' · ') : '');
 const iconoMusica = () => (musica?.estado === 'Playing' ? 'M6.5 4.5h4v15h-4zM13.5 4.5h4v15h-4z' : 'M7 4.5v15L19.5 12z');
+let mgPortadaUrl;
+function colorDePortada(img) {
+  const canvas = document.createElement('canvas');
+  canvas.width = canvas.height = 24;
+  const ctx = canvas.getContext('2d');
+  ctx.drawImage(img, 0, 0, 24, 24);
+  const datos = ctx.getImageData(0, 0, 24, 24).data;
+  const grupos = new Map();
+  for (let i = 0; i < datos.length; i += 4) {
+    if (datos[i + 3] < 200) continue;
+    const r = datos[i], g = datos[i + 1], b = datos[i + 2];
+    const clave = (r >> 5) * 64 + (g >> 5) * 8 + (b >> 5);
+    const grupo = grupos.get(clave) || [0, 0, 0, 0];
+    grupo[0]++; grupo[1] += r; grupo[2] += g; grupo[3] += b;
+    grupos.set(clave, grupo);
+  }
+  if (!grupos.size) return null;
+  const colores = [...grupos.values()].map(([n, r, g, b]) => ({ n, rgb: [r/n, g/n, b/n] })).sort((a, b) => b.n - a.n);
+  const pesoColor = rgb => Math.max(...rgb) - Math.min(...rgb);
+  const dominante = colores[0];
+  const alterno = colores.find(c => c.n >= dominante.n * .28 && pesoColor(c.rgb) >= 58);
+  let rgb = (pesoColor(dominante.rgb) < 38 && alterno ? alterno : dominante).rgb.map(Math.round);
+  const luminancia = (rgb) => rgb.reduce((total, canal, i) => {
+    const s = canal / 255;
+    return total + [.2126,.7152,.0722][i] * (s <= .04045 ? s / 12.92 : ((s + .055) / 1.055) ** 2.4);
+  }, 0);
+  // El texto blanco conserva contraste también entre dos fondos durante la transición.
+  while (luminancia(rgb) > .12) rgb = rgb.map(c => Math.floor(c * .94));
+  return 'rgb(' + rgb.join(', ') + ')';
+}
+function pintarPortadaPrincipal(url) {
+  if (url === mgPortadaUrl) return;
+  mgPortadaUrl = url;
+  const imagen = $('#mgCaratula');
+  const pagina = imagen.closest('.pagina');
+  const tarjeta = imagen.closest('.mg-info');
+  const quitarColor = () => {
+    pagina.style.removeProperty('--mg-color');
+    pagina.classList.remove('mg-color');
+  };
+  imagen.classList.add('oculto');
+  tarjeta.classList.remove('mg-con-caratula');
+  if (!url) { quitarColor(); imagen.removeAttribute('src'); return; }
+  imagen.onload = () => {
+    if (mgPortadaUrl !== url) return;
+    imagen.classList.remove('oculto');
+    tarjeta.classList.add('mg-con-caratula');
+    try {
+      const color = colorDePortada(imagen);
+      if (!color) return quitarColor();
+      pagina.style.setProperty('--mg-color', color);
+      pagina.classList.add('mg-color');
+    } catch { quitarColor(); }
+  };
+  imagen.onerror = quitarColor;
+  imagen.src = url;
+}
+const mgRecientes = $('#mgRecientes');
+const mgHistorial = $('#mgHistorial');
+const mgLista = $('#mgLista');
+function cerrarRecientes() {
+  mgHistorial.classList.add('oculto');
+  mgRecientes.focus();
+}
+mgRecientes.innerHTML = svgIcono('reloj');
+mgRecientes.hidden = SOLO_LECTURA;
+mgRecientes.addEventListener('click', async () => {
+  mgLista.textContent = 'Cargando canciones…';
+  mgHistorial.classList.remove('oculto');
+  $('#mgCerrar').focus();
+  try {
+    const respuesta = await fetch('/api/musica/recientes', { headers: { 'X-Panel-Token': TOKEN } });
+    if (!respuesta.ok) throw new Error('Historial no disponible');
+    const pistas = await respuesta.json();
+    mgLista.textContent = pistas.length ? '' : 'Todavía no ha sonado ninguna canción.';
+    for (const pista of pistas) {
+      const fila = document.createElement('div');
+      fila.className = 'mg-pista';
+      const miniatura = document.createElement('span');
+      miniatura.className = 'mg-miniatura';
+      miniatura.textContent = '♪';
+      if (pista.portada) {
+        const img = document.createElement('img');
+        img.alt = '';
+        img.onload = () => miniatura.replaceChildren(img);
+        img.src = '/api/musica/portada?t=' + encodeURIComponent(TOKEN) + '&v=' + encodeURIComponent(pista.portada);
+      }
+      const datos = document.createElement('div');
+      const titulo = document.createElement('b');
+      const artista = document.createElement('small');
+      titulo.textContent = pista.titulo;
+      artista.textContent = pista.artista || '';
+      datos.append(titulo, artista);
+      fila.append(miniatura, datos);
+      mgLista.append(fila);
+    }
+  } catch { mgLista.textContent = 'No se pudo cargar el historial.'; }
+});
+mgHistorial.addEventListener('click', e => {
+  if (e.target === mgHistorial || e.target.closest('#mgCerrar')) cerrarRecientes();
+});
+mgHistorial.addEventListener('keydown', e => {
+  if (e.key === 'Escape') cerrarRecientes();
+});
+
 function pintarMusica(m) {
   if (musica?.idSesion !== m?.idSesion) mgArrastre = null;
   musica = m; musicaRecibida = Date.now();
@@ -2211,12 +2405,10 @@ function pintarMusica(m) {
   const d = iconoMusica();
   document.querySelectorAll('#iconoPlay, .icono-play').forEach((p) => p.setAttribute('d', d));
   const url = urlPortada();
-  if (url) new Image().src = url; // se descarga ya; las capas la toman de la caché
-  document.querySelectorAll('.tarjeta.musica, .mg-info, .w-musica').forEach((el) => ponerPortada(el, 'con-portada'));
+  pintarPortadaPrincipal(url);
+  document.querySelectorAll('.tarjeta.musica, .w-musica').forEach((el) => ponerPortada(el, 'con-portada'));
   // Una sesión en pausa sigue activa: «sin-musica» indica que la PC no reporta sesión.
   document.querySelectorAll('.tarjeta.musica, .mg-info').forEach((el) => el.classList.toggle('sin-musica', !m));
-  const pag = document.querySelector('.pagina[data-id="musica"]');
-  if (pag) ponerPortada(pag, 'con-fondo');
 }
 // Portada de la canción (la PC manda su id; null si no hay). La URL cambia con cada portada.
 const urlPortada = () => (musica?.portada ? `/api/musica/portada?t=${TOKEN}&v=${encodeURIComponent(musica.portada)}` : null);
@@ -2250,6 +2442,7 @@ function htmlLetra(l) {
 function ponerLetra(caja) {
   if (caja._letra === letra) return;
   caja._letra = letra; caja._linea = -2;
+  caja.classList.toggle('con-tiempos', Boolean(letra?.sincronizada?.length));
   caja.innerHTML = htmlLetra(letra);
 }
 // Resalta la línea que va sonando y la centra.
