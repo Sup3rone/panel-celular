@@ -1344,3 +1344,8 @@ hasta 60 caracteres, `texto` 60, `icono` 16, `grupo` 40.
 
 Requisitos: Node 18+ y `adb` (instalado con `winget install Google.PlatformTools`). Para el
 video flotante, además ffmpeg 8+ (`winget install Gyan.FFmpeg`).
+
+## Colaborar
+
+Para proponer cambios (a mano o con un agente como Codex) lee [`CONTRIBUIR.md`](CONTRIBUIR.md).
+Las reglas para los agentes de código están en [`AGENTS.md`](AGENTS.md).

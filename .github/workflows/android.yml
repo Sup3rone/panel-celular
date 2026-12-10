@@ -17,6 +17,9 @@ on:
   push:
     branches: ['**']
     tags: ['v*']
+  # PR desde un fork: se compila la APK de depuración (GitHub no le pasa los secretos de firma).
+  pull_request:
+    branches: [main]
   workflow_dispatch:
 
 permissions:
@@ -27,6 +30,26 @@ concurrency:
   cancel-in-progress: ${{ github.ref_type == 'branch' }}
 
 jobs:
+  revisar:
+    name: Revisar el código
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - name: Sintaxis de JavaScript
+        run: |
+          for f in *.js *.mjs; do node --check "$f" || exit 1; done
+          echo "Sintaxis correcta"
+
+      - name: Sin datos personales ni secretos en el repositorio
+        run: |
+          prohibidos='(^|/)(config\.json|preferencias\.json|discord-[^/]*\.json|equipos-[^/]*\.json|eventos\.jsonl|\.secreto-hook)$|\.(pem|key|jks|keystore|p12)$|(^|/)respaldos/'
+          if git ls-files | grep -E "$prohibidos"; then
+            echo "::error::Estos archivos no deben estar en el repositorio (ver AGENTS.md)"; exit 1
+          fi
+          echo "Ningún archivo prohibido"
+
   apk:
     name: Compilar la APK
     runs-on: ubuntu-latest
