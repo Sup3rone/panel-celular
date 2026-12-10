@@ -663,6 +663,48 @@
   .pestanas button:last-child { margin-right: auto; }
   .pestanas button.activa { color: var(--texto); background: var(--pestana-activa); }
 
+  /* En Android las pestañas se deslizan sobre el contenido sin redimensionarlo. */
+  .borde-pestanas, .acciones-vista { display: none; }
+  body.app-android {
+    --borde-android: max(env(safe-area-inset-bottom), var(--app-recorte-inf, 0px), var(--app-gesto-inf, 24px));
+    padding-bottom: var(--borde-android);
+  }
+  .app-android .paginas { min-height: 0; }
+  .app-android .muelle-pestanas, .app-android .borde-pestanas {
+    position: fixed; bottom: var(--borde-android);
+    left: max(env(safe-area-inset-left), var(--app-recorte-izq, 0px));
+    right: max(env(safe-area-inset-right), var(--app-recorte-der, 0px));
+  }
+  .app-android .muelle-pestanas { z-index: 12; overflow: hidden; pointer-events: none; }
+  .app-android .pestanas {
+    background: var(--fondo); pointer-events: auto; transform: translateY(0);
+    transition: transform 260ms cubic-bezier(.22, .61, .36, 1);
+  }
+  .app-android.pestanas-ocultas .pestanas { transform: translateY(100%); pointer-events: none; }
+  .app-android.pestanas-ocultas:not(.editando):not(.limpio) .borde-pestanas {
+    display: block; z-index: 13; width: auto; height: 22px;
+    border: 0; border-radius: 0; background: none; touch-action: none;
+  }
+  .borde-pestanas:focus-visible { outline: 2px solid var(--acento); outline-offset: -2px; }
+  .app-android.vista-amplia .barra,
+  .app-android.vista-amplia[data-pagina="musica"] .barra-limpia { display: none; }
+  .app-android.vista-amplia[data-pagina="musica"] .pagina[data-id="musica"] { padding-top: 6px; }
+  .app-android.vista-amplia:not(.limpio):not(.editando) .acciones-vista {
+    display: flex; justify-content: flex-end; align-items: center; flex-wrap: wrap; gap: 6px;
+  }
+  .acciones-vista .lapiz, .acciones-vista .modo-chip, .acciones-vista .esp-chip { margin: 0; }
+  .app-android .mg-info { min-height: 0; }
+  .app-android .mg-info > :not(.acciones-vista) { flex-shrink: 0; }
+  .app-android .mg-info.con-portada { min-height: 0; padding: clamp(10px, 3vmin, 20px); justify-content: center; }
+  .app-android .musica-grande { height: auto; min-height: 100%; grid-template-rows: minmax(min-content, 1fr); }
+  @media (orientation: portrait) {
+    .app-android .musica-grande { grid-template-rows: minmax(min-content, 1fr) minmax(0, .65fr); }
+  }
+  .app-android .letra { min-height: 0; padding: clamp(16px, 8vh, 72px) 4px; }
+  @media (prefers-reduced-motion: reduce) {
+    .app-android .pestanas { transition: none; }
+  }
+
   /* ---------- Pantalla limpia (Ajustes › solo widgets) ---------- */
   /* Sin la barra de arriba ni las pestañas: el Escritorio llena la pantalla (el relleno de
      <body> sigue apartando el recorte de la cámara). Mantener presionado el Escritorio abre la
@@ -1375,7 +1417,8 @@
   </section>
 </main>
 
-<nav id="pestanas" class="pestanas"></nav>
+<div class="muelle-pestanas"><nav id="pestanas" class="pestanas" aria-label="Pestañas"></nav></div>
+<button id="bordePestanas" class="borde-pestanas" type="button" aria-label="Mostrar pestañas"></button>
 <div id="barraEdicion" class="barra-edicion oculto">
   <button id="eAgregar">＋ Agregar widget</button>
   <button id="eRestablecer">Restablecer</button>
@@ -1649,7 +1692,7 @@ const guardarLocal = (k, v) => { try { localStorage.setItem(k, v); } catch { /* 
 function irAPagina(id, suave = true) {
   const i = paginas.findIndex((p) => p.dataset.id === id);
   if (i < 0) return false;
-  contenedor.scrollTo({ left: i * contenedor.clientWidth, behavior: suave ? 'smooth' : 'instant' });
+  contenedor.scrollTo({ left: i * contenedor.clientWidth, behavior: suave && !movimientoReducido.matches ? 'smooth' : 'instant' });
   return true;
 }
 function marcarPestana() {
@@ -1659,9 +1702,10 @@ function marcarPestana() {
   if (!id) return;
   // Si las pestañas no caben, la activa se centra en la barra.
   const nav = $('#pestanas'), b = pestanas[i];
-  if (b && nav.scrollWidth > nav.clientWidth && id !== document.body.dataset.pagina) nav.scrollTo({ left: b.offsetLeft - (nav.clientWidth - b.offsetWidth) / 2, behavior: 'smooth' });
+  if (b && nav.scrollWidth > nav.clientWidth && id !== document.body.dataset.pagina) nav.scrollTo({ left: b.offsetLeft - (nav.clientWidth - b.offsetWidth) / 2, behavior: movimientoReducido.matches ? 'instant' : 'smooth' });
   const cambio = id !== document.body.dataset.pagina;
   document.body.dataset.pagina = id;
+  if (cambio && APP) colocarAccionesVista(paginas[i]);
   if (cambio) { cancelarPulsacion(); $('#blNombre').textContent = NOMBRE_PAGINA[id] || ''; }
   if (ESCRITORIOS[id]) activarEscritorio(id);
   guardarLocal('paginaId', id);
@@ -1692,6 +1736,7 @@ function construirPestanas() {
   contenedor.scrollLeft = i * contenedor.clientWidth;
   document.body.dataset.pagina = '';
   marcarPestana();
+  navegacionAndroid?.actualizar();
 }
 contenedor.addEventListener('scroll', () => requestAnimationFrame(marcarPestana), { passive: true });
 addEventListener('resize', () => {
@@ -1704,6 +1749,131 @@ addEventListener('resize', () => {
 // navigator.wakeLock ni hace falta pedir pantalla completa: la app ya es inmersiva y mantiene
 // la pantalla encendida. Solo se le avisa cuándo soltarla (reposo) y cuándo volver a tomarla.
 const APP = window.PanelApp || null;
+const movimientoReducido = matchMedia('(prefers-reduced-motion: reduce)');
+function colocarAccionesVista(pagina) {
+  const amplia = pagina.matches('.pagina-e, [data-id="musica"]');
+  const botones = [$('#eEditar'), $('#espChip'), $('#modoChip'), $('#viasMenu')];
+  if (amplia) {
+    const destino = pagina;
+    let acciones = destino.querySelector('.acciones-vista');
+    if (!acciones) {
+      acciones = document.createElement('div');
+      acciones.className = 'acciones-vista';
+      destino.prepend(acciones);
+    }
+    acciones.append(...botones);
+  } else {
+    $('.barra .derecha').prepend(...botones.slice(0, 2));
+    $('#conexion').before(...botones.slice(2));
+  }
+  $('#viasMenu').classList.add('oculto');
+  document.body.classList.toggle('vista-amplia', amplia);
+}
+
+function iniciarNavegacionAndroid() {
+  const nav = $('#pestanas');
+  const borde = $('#bordePestanas');
+  const cuerpo = document.body;
+  const toques = new Set();
+  const punteros = new Set();
+  const disponible = () => !cuerpo.classList.contains('limpio') && !cuerpo.classList.contains('editando');
+  let ocultas = false;
+  let temporizador;
+  let gesto;
+  let activa = disponible();
+  cuerpo.classList.add('app-android');
+
+  function pintar() {
+    if (cuerpo.classList.contains('pestanas-ocultas') !== ocultas) cuerpo.classList.toggle('pestanas-ocultas', ocultas);
+    nav.setAttribute('aria-hidden', String(ocultas));
+    for (const boton of nav.children) boton.tabIndex = ocultas ? -1 : 0;
+  }
+  function esperar() {
+    clearTimeout(temporizador);
+    if (!disponible() || ocultas || toques.size || punteros.size || nav.querySelector(':focus-visible')) return;
+    temporizador = setTimeout(() => {
+      ocultas = true;
+      pintar();
+    }, 4000);
+  }
+  function mostrar() {
+    if (!disponible()) return;
+    ocultas = false;
+    pintar();
+    esperar();
+  }
+  function actualizar() {
+    const habilitada = disponible();
+    if (habilitada !== activa) {
+      activa = habilitada;
+      toques.clear();
+      punteros.clear();
+      gesto = null;
+      if (habilitada) mostrar();
+      else clearTimeout(temporizador);
+    }
+    pintar();
+  }
+
+  nav.addEventListener('touchstart', (e) => {
+    for (const toque of e.changedTouches) toques.add(toque.identifier);
+    esperar();
+  }, { passive: true });
+  const soltarToques = (e) => {
+    let cambio = false;
+    for (const toque of e.changedTouches) cambio = toques.delete(toque.identifier) || cambio;
+    if (cambio) esperar();
+  };
+  addEventListener('touchend', soltarToques, { passive: true });
+  addEventListener('touchcancel', soltarToques, { passive: true });
+  nav.addEventListener('pointerdown', (e) => {
+    if (e.pointerType === 'touch') return;
+    punteros.add(e.pointerId);
+    esperar();
+  });
+  const soltarPuntero = (e) => { if (punteros.delete(e.pointerId)) esperar(); };
+  addEventListener('pointerup', soltarPuntero);
+  addEventListener('pointercancel', soltarPuntero);
+  for (const evento of ['scroll', 'wheel', 'click', 'focusin', 'keyup']) {
+    nav.addEventListener(evento, esperar, { passive: true });
+  }
+  nav.addEventListener('focusout', () => queueMicrotask(esperar));
+  borde.addEventListener('pointerdown', (e) => {
+    if (!e.isPrimary || e.button !== 0) return;
+    gesto = { id: e.pointerId, x: e.clientX, y: e.clientY };
+    punteros.add(e.pointerId);
+    borde.setPointerCapture(e.pointerId);
+  });
+  borde.addEventListener('pointermove', (e) => {
+    if (gesto?.id !== e.pointerId) return;
+    const arriba = gesto.y - e.clientY;
+    const lado = Math.abs(e.clientX - gesto.x);
+    if (lado >= 20 && lado >= arriba) gesto = null;
+    else if (arriba >= 18 && arriba > lado) {
+      gesto = null;
+      mostrar();
+    }
+  });
+  for (const evento of ['pointerup', 'pointercancel', 'lostpointercapture']) {
+    borde.addEventListener(evento, (e) => { if (gesto?.id === e.pointerId) gesto = null; });
+  }
+  borde.addEventListener('click', (e) => {
+    if (e.detail === 0) {
+      mostrar();
+      nav.querySelector('.activa')?.focus();
+    }
+  });
+  addEventListener('blur', () => {
+    toques.clear();
+    punteros.clear();
+    gesto = null;
+    esperar();
+  });
+  new MutationObserver(actualizar).observe(cuerpo, { attributeFilter: ['class'] });
+  mostrar();
+  return { actualizar };
+}
+const navegacionAndroid = APP ? iniciarNavegacionAndroid() : null;
 const pantallaApp = (si) => { try { APP?.pantallaEncendida(si); } catch { /* app vieja */ } };
 let bloqueo = null;
 let reposo = false, temporizadorReposo = null; // reposo: la PC no responde (ver "Reposo" más abajo)
