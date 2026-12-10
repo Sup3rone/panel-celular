@@ -1127,8 +1127,10 @@ pone tenue o claro el escritorio cuando el HDR está activo. Agregado el 2026-12
 
 ## Abrir Spotify desde el celular
 
-Junto a los controles de la música (pestañas Música y Control, y el widget Música) hay un botón
-**Abrir Spotify**: grande cuando no suena nada en la PC, chico (solo el icono) cuando sí. Pide
+En la pestaña **Música**, los controles de reproducción quedan centrados. Debajo aparece el botón
+pequeño **Abrir Spotify** solo cuando la PC no tiene una sesión multimedia. Una canción en pausa
+sigue contando como sesión. En **Control** y en el widget Música, el botón aparece junto a los
+controles como icono si hay sesión y con su nombre si no hay. El botón pide
 `POST /api/spotify/abrir` (con el token, como cualquier botón; la red de solo lectura no puede)
 y la PC hace siempre lo mismo, sin aceptar nada de la petición: si Spotify ya está abierto lo
 trae al frente; si no, abre la app de la Microsoft Store
