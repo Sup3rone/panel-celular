@@ -20,14 +20,40 @@ apagadas si no se configuran:
    página no aparece.
 
 1. Conecta el celular por USB (la depuración USB ya está autorizada en esta PC).
-2. Doble clic en **`iniciar.cmd`**. Se abre la **ventanita de la PC** (ver abajo) y la consola
-   queda minimizada en la barra de tareas («Panel del celular»): ahí sigue el registro.
+2. Abre **Panel del celular** (menú Inicio o Escritorio). Se abre la **ventanita de la PC**
+   (ver abajo) y queda un **icono junto al reloj**; no hay consola. El registro va a
+   `panel.log` (y el del arranque anterior, a `panel-anterior.log`).
+   Sin el programa (o para ver el registro en vivo) sirve también **`iniciar.cmd`**, que deja
+   una consola minimizada en la barra de tareas.
 3. El celular se enciende y abre el panel en Chrome solo. Toca la pantalla una vez para
    ponerla completa. Mientras el panel esté visible, la pantalla no se apaga.
 
 Si desconectas y vuelves a conectar el cable, el panel se vuelve a abrir solo (un corte de
 menos de unos 10 s cuenta como parpadeo del cable: el túnel se rehace pero Chrome no se relanza).
-Para cerrarlo, pulsa **Cerrar panel** en la ventanita (o cierra la consola de `iniciar.cmd`).
+Para cerrarlo, pulsa **Cerrar panel** en la ventanita o **Cerrar el panel** en el menú del icono
+(o cierra la consola, si lo abriste con `iniciar.cmd`).
+
+### El programa «Panel del celular» (icono junto al reloj)
+
+`Panel del celular.exe` es un lanzador pequeño (`lanzador/Panel.cs`) que `instalar.cmd`
+compila en cada PC con el compilador de C# que ya trae Windows (`lanzador/compilar.ps1`; no se
+descarga nada y el `.exe` no va al repositorio). Arranca `node server.js` oculto y pone un icono
+en la bandeja. Clic en el icono: abre la ventanita. Clic derecho: **Abrir la ventanita**,
+**Arrancar con Windows** (marca/desmarca), **Ver el registro**, **Reiniciar el panel** y
+**Cerrar el panel**. Abrir el programa otra vez con el panel ya abierto solo vuelve a mostrar
+la ventanita.
+
+- **Arrancar con Windows** guarda `"…\Panel del celular.exe" /inicio` en
+  `HKCU\Software\Microsoft\Windows\CurrentVersion\Run` (valor `PanelDelCelular`). Con `/inicio`
+  el panel arranca callado: el celular se conecta, pero la ventanita no se abre. También se
+  apaga en Administrador de tareas › Aplicaciones de arranque.
+- En Windows 11 los iconos nuevos de la bandeja quedan escondidos en la flecha `^`: para
+  tenerlo siempre a la vista, arrástralo a la barra o actívalo en Configuración › Personalización
+  › Barra de tareas › Otros iconos de la bandeja del sistema.
+- Para volver a compilarlo (por ejemplo, si cambió `lanzador/Panel.cs` en una actualización):
+  cierra el panel y ejecuta
+  `powershell -ExecutionPolicy Bypass -File lanzador\compilar.ps1` (con `-AccesosDirectos`
+  rehace los accesos directos).
 
 ## Extras y cómo se encienden
 
@@ -101,6 +127,14 @@ a lanzar (Reiniciar: la ventanita se reconecta sola y no se abre otra), con **76
 desde la ventanita y con **77** si ya había un panel abierto: en ese caso solo se vuelve a
 mostrar la ventanita, así que abrir `iniciar.cmd` otra vez sirve para recuperarla si la
 cerraste. Con `node server.js` a secas no se abre ninguna ventana.
+
+`Panel del celular.exe` hace lo mismo que `iniciar.cmd` con los mismos códigos, sin consola:
+pone además `PANEL_LANZADOR_ENTRADA=1`, y con eso `server.js` escucha órdenes en su entrada
+estándar (una línea `cerrar` → sale con 76; `reiniciar` → 75). Solo el lanzador tiene esa
+entrada. Si el lanzador desaparece, la entrada se cierra y el panel sale también, para no
+quedar ocupando el puerto. Si el panel no obedece en 6 s, el lanzador cierra el árbol de
+procesos con `taskkill /T /F`. Si el panel se cae solo, el lanzador lo vuelve a lanzar a los
+3 s; después de 3 caídas en un minuto se detiene y avisa con una notificación.
 
 Para probar sin abrir ventanas en el escritorio: `PANEL_PRUEBA_CARPETA=<ruta>` hace que
 «Agregar…» y «Elegir carpeta…» usen esa carpeta en vez del selector de Windows,
@@ -1380,6 +1414,8 @@ hasta 60 caracteres, `texto` 60, `icono` 16, `grupo` 40.
 - `actualizar.js`: «Buscar actualización» de la ventanita (descarga e instala el último Release).
   `VERSION` (solo en el zip de un Release) dice qué versión está instalada.
 - `iniciar.cmd`: lanza el panel minimizado y lo vuelve a lanzar cuando sale con el código 75.
+- `lanzador/Panel.cs` y `lanzador/compilar.ps1`: el programa «Panel del celular» (icono junto
+  al reloj, sin consola, arranque con Windows).
 - `instalar.cmd` / `instalar.ps1`: revisan e instalan con winget lo que falte (Node, adb, ffmpeg).
 - `configurar.js`: la página `/configurar` del primer arranque (y la guía de Discord); sus
   validaciones de Discord y clima las reutiliza la ventanita.
