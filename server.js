@@ -3388,6 +3388,25 @@ process.on('SIGTERM', () => process.exit(0));
 // Al cerrar la ventana de iniciar.cmd, Windows manda SIGHUP: se sale ordenadamente (y con eso
 // se cierran ffmpeg y gnirehtet) en vez de esperar a que Windows mate el proceso.
 process.on('SIGHUP', () => process.exit(0));
+// Lanzado por «Panel del celular.exe» (lanzador/Panel.cs, el icono junto al reloj): ahí no hay
+// consola que cerrar, así que el lanzador pide cerrar o reiniciar escribiendo una línea en la
+// entrada del proceso, que solo él tiene. Si el lanzador desaparece (se cerró su entrada), el
+// panel también se cierra para no quedar suelto ocupando el puerto.
+if (process.env.PANEL_LANZADOR_ENTRADA === '1') {
+  let pendiente = '';
+  process.stdin.setEncoding('utf8');
+  process.stdin.on('data', (d) => {
+    pendiente += d;
+    let i;
+    while ((i = pendiente.indexOf('\n')) >= 0) {
+      const orden = pendiente.slice(0, i).trim();
+      pendiente = pendiente.slice(i + 1);
+      if (orden === 'cerrar') { log('Lanzador: cerrar el panel'); process.exit(ventanaPC.SALIDA_CERRAR); }
+      if (orden === 'reiniciar') { log('Lanzador: reiniciar el panel'); process.exit(ventanaPC.SALIDA_REINICIAR); }
+    }
+  });
+  process.stdin.on('end', () => process.exit(0));
+}
 process.on('SIGBREAK', () => process.exit(0));
 
 servidor.on('error', (e) => {

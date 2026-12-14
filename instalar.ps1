@@ -90,9 +90,35 @@ if ($falta) {
     Write-Host 'Falto algo de lo de arriba (en rojo o amarillo). Arreglalo y vuelve a ejecutar instalar.cmd.' -ForegroundColor Yellow
     exit 1
 }
+# ---------- 4. El programa "Panel del celular" (sin consola, con icono junto al reloj) ----------
+Write-Host ''
+Write-Host '4) Programa "Panel del celular": abre el panel sin consola y deja un icono junto al reloj'
+$lanzador = Join-Path $PSScriptRoot 'Panel del celular.exe'
+& powershell.exe -NoProfile -ExecutionPolicy Bypass -File (Join-Path $PSScriptRoot 'lanzador\compilar.ps1') -AccesosDirectos
+if ($LASTEXITCODE -eq 0) {
+    Write-Host '   Listo: acceso directo "Panel del celular" en el menu Inicio y en el Escritorio.' -ForegroundColor Green
+    $r = Read-Host '   Arrancar el panel al encender la PC (sin abrir la ventanita)?  [S/n]'
+    $run = 'HKCU:\Software\Microsoft\Windows\CurrentVersion\Run'
+    if ($r -notmatch '^[nN]') {
+        Set-ItemProperty -Path $run -Name 'PanelDelCelular' -Value "`"$lanzador`" /inicio"
+        Write-Host '   Listo. Se quita en el menu del icono (Arrancar con Windows) o en Administrador de tareas > Aplicaciones de arranque.'
+    } else {
+        Remove-ItemProperty -Path $run -Name 'PanelDelCelular' -ErrorAction SilentlyContinue
+        Write-Host '   No arranca con Windows. Se puede activar despues en el menu del icono.'
+    }
+} else {
+    Write-Host '   No se pudo crear el programa. El panel funciona igual con iniciar.cmd (con consola).' -ForegroundColor Yellow
+    $lanzador = $null
+}
+
+Write-Host ''
 Write-Host 'Todo listo.' -ForegroundColor Green
 Write-Host 'Ahora:'
 Write-Host '  1. Activa la Depuracion USB en el celular (los pasos estan en LEEME.md).'
-Write-Host '  2. Haz doble clic en iniciar.cmd. La primera vez se abre una pagina en el navegador para configurar el panel.'
+if ($lanzador) {
+    Write-Host '  2. Abre "Panel del celular" (menu Inicio o Escritorio). La primera vez se abre una pagina en el navegador para configurar el panel.'
+} else {
+    Write-Host '  2. Haz doble clic en iniciar.cmd. La primera vez se abre una pagina en el navegador para configurar el panel.'
+}
 Write-Host '  3. Conecta el celular por USB y acepta el aviso "Permitir depuracion USB".'
 exit 0

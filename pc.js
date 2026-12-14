@@ -539,4 +539,4 @@ function crear(ctx) {
   return { atender, atenderEnergia, iniciar };
 }
 
-module.exports = { crear, mostrarSiYaEstaAbierto, guardarLista, guardarClaves, SALIDA_YA_ABIERTO };
+module.exports = { crear, mostrarSiYaEstaAbierto, guardarLista, guardarClaves, SALIDA_REINICIAR, SALIDA_CERRAR, SALIDA_YA_ABIERTO };

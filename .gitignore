@@ -56,3 +56,7 @@ local.properties
 *.aab
 firma.properties
 keystore.properties
+
+# Lanzador con icono junto al reloj: se compila en cada PC con lanzador\compilar.ps1
+/Panel del celular.exe
+lanzador/panel.ico

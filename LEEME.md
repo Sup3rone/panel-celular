@@ -33,8 +33,12 @@ En un Samsung (en otras marcas es casi igual):
 
 ## 3. Arrancar
 
-1. Doble clic en **`iniciar.cmd`**. Se abre una **ventanita** del panel (ver abajo) y la
-   ventana negra se queda minimizada en la barra de tareas: no la cierres (es el panel).
+1. Abre **Panel del celular** (lo crea `instalar.cmd` en el menú Inicio y en el Escritorio).
+   Se abre una **ventanita** del panel (ver abajo) y queda un **icono junto al reloj** (si no
+   lo ves, búscalo en la flechita `^`). Clic en el icono: vuelve a abrir la ventanita. Clic
+   derecho: arrancar con Windows, ver el registro, reiniciar o cerrar el panel.
+   (Si no tienes el programa, usa **`iniciar.cmd`**: la ventana negra se queda minimizada en
+   la barra de tareas; no la cierres, es el panel.)
 2. **La primera vez** se abre sola una página en el navegador de la PC para configurar el
    panel (Discord, ciudad del clima y carpetas). Todo es opcional: llena lo que quieras y
    pulsa **Guardar**. Después todo se cambia desde la ventanita.
@@ -43,7 +47,9 @@ En un Samsung (en otras marcas es casi igual):
 4. El panel se abre solo en Chrome del celular. Listo.
    (Si instalas la app **Panel**, se abre ahí a pantalla completa: ver más abajo.)
 
-Las siguientes veces solo es: `iniciar.cmd` y conectar el celular.
+Las siguientes veces solo es: abrir **Panel del celular** y conectar el celular. Si al
+instalar dijiste que arranque con Windows, ni eso: el panel arranca solo al encender la PC (sin
+abrir la ventanita) y el celular se conecta en cuanto lo enchufas.
 
 ## La app «Panel» para el celular (opcional)
 
@@ -257,7 +263,7 @@ Variables de entorno que entiende `server.js`:
 | `PANEL_PRUEBA_CIUDAD="Nombre\|lat\|lon"` | Hace de respuesta del buscador de ciudades del clima (para probar sin internet). |
 | `PANEL_PRUEBA_BATERIA=1` | Hace como si la PC tuviera batería (para ver las filas «con batería»). |
 
-`iniciar.cmd` vuelve a lanzar el panel si sale con el código 75 (reiniciar) y cierra su
-ventana con el 76 (Cerrar panel) o el 77 (ya había un panel abierto: solo se mostró la
+`Panel del celular.exe` (el programa del icono junto al reloj) e `iniciar.cmd` vuelven a
+lanzar el panel si sale con el código 75 (reiniciar) y se cierran con el 76 (Cerrar panel) o el 77 (ya había un panel abierto: solo se mostró la
 ventanita). La ventanita (`/pc`, en `pc.js` y `public/pc.html`) solo se sirve al navegador
 de la PC: por el túnel del cable contesta 403, y sus acciones piden un token propio.
